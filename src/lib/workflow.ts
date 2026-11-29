@@ -83,7 +83,7 @@ export async function taskForAction(a: { id: number; ticket_id: number; type: st
   const manual = !!a.payload.manual; // moovin-Anbindung aus: der AM trägt es selbst in moovin ein
   if (a.type === "termin_verschieben_wunsch") { type = "verschiebewunsch"; text = `Neuen Termin anbieten: ${a.label ?? ""}`; }
   else if (a.type === "interesse_setzen" && a.payload.interest === "zurueckgezogen") { type = "rueckzug"; text = "Bewerbung in moovin zurückziehen (Bewerber hat per Mail zurückgezogen)"; }
-  else if (a.type === "interesse_setzen") { type = "interesse"; text = manual ? "Anmietwunsch/Interesse in moovin vermerken und an den Vermieter weitergeben" : "Interesse des Bewerbers in moovin vermerken"; }
+  else if (a.type === "interesse_setzen") { type = "interesse"; text = manual ? "Hohes Interesse – Abschlusschance: Anmietwunsch in moovin vermerken und an den Vermieter weitergeben" : "Interesse des Bewerbers in moovin vermerken"; }
   else if (a.type === "notiz") { type = "notiz"; text = `${manual ? "Notiz in moovin eintragen" : "Notiz in moovin prüfen"}: ${String(a.payload.text ?? "").slice(0, 300)}`; }
   else if (manual && a.type === "dokumente_ablegen") { type = "manuell"; text = "Anhänge aus dem Ticket in moovin am Bewerber ablegen"; }
   else if (manual && a.type === "termin_bestaetigen") { type = "manuell"; text = "Teilnahme am Besichtigungstermin in moovin bestätigen"; }
