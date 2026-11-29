@@ -221,10 +221,11 @@ async function mailIn(o: Parameters<typeof brevoItem>[0]) {
   // Analyse abgeschlossen (Status, Zuordnung und Signale werden nach dem Entwurf gesetzt)
   return until(async () => (await sql`select * from ticket.tickets where id = ${msg.ticket_id} and status <> 'neu'`)[0]);
 }
-async function sendFromUi(page: Page, ticketId: number, opts: { awaitReply?: boolean } = {}) {
+async function sendFromUi(page: Page, ticketId: number, opts: { awaitReply?: boolean; taskDone?: boolean } = {}) {
   await page.goto(`${BASE}/tickets/${ticketId}`);
   const box = page.locator('input[name="awaitReply"]');
   if (opts.awaitReply !== undefined && (await box.isChecked()) !== opts.awaitReply) await box.click();
+  if (opts.taskDone) await page.locator('input[name="taskDone"]').check();
   const before = Number((await sql`select count(*) from ticket.messages where ticket_id = ${ticketId} and direction = 'out'`)[0].count);
   await page.click('button:has-text("Freigeben & senden")');
   await until(async () => Number((await sql`select count(*) from ticket.messages where ticket_id = ${ticketId} and direction = 'out'`)[0].count) > before, 30_000);
@@ -963,6 +964,22 @@ async function main() {
     await check("Ohne moovin: allgemeine Frage ohne Objekt → Eingang mit Grund", async () => {
       const t = await mailIn({ from: "suche.jemand@example.com", name: "Suche Jemand", subject: "Wohnung gesucht", text: "Haben Sie eine 3-Zimmer-Wohnung in Hamburg für mich?" });
       assert(!t.assignee_email && /Kein Objekt in der Mail erkannt/.test(t.routing_note ?? ""), JSON.stringify({ a: t.assignee_email, n: t.routing_note }));
+    });
+    await check("Ohne moovin: Anmietwunsch nach Besichtigung → Aufgabe Stufe 1 (Abschluss-Chance); Häkchen „Aufgabe gleich als erledigt markieren“ hakt sie ab", async () => {
+      const t = await mailIn({ from: "chance.test@example.com", name: "Chance Test", subject: "Teststr. 12", text: "Guten Tag,\n\nvielen Dank für die Besichtigung der Wohnung Teststr. 12, 10115 Berlin. Ich möchte die Wohnung gerne anmieten.\n\nChance Test" });
+      assert(t.assignee_email === LENA && t.priority === 1, JSON.stringify({ a: t.assignee_email, p: t.priority, s: t.signals }));
+      await lena.goto(`${BASE}/tickets/${t.id}`);
+      assert(await lena.locator('input[name="taskDone"]').count() === 1, "Häkchen fehlt");
+      await sendFromUi(lena, Number(t.id), { awaitReply: false, taskDone: true });
+      const [k] = await until(async () => { const r = await sql`select * from ticket.tasks where ticket_id = ${t.id}`; return r.length ? r : null; });
+      assert(k.priority === 1 && /Abschlusschance|Abschluss-Chance/.test(k.text) && k.status === "erledigt" && k.done_by === `am:${LENA}`, JSON.stringify(k));
+      assert((await sql`select 1 from ticket.audit_log where ticket_id = ${t.id} and detail->>'event' = 'aufgabe_erledigt'`).length, "Audit fehlt");
+      // Ohne Häkchen bleibt die Aufgabe offen (Vertragsphase → ebenfalls Stufe 1)
+      const v = await mailIn({ from: "vertrag.test@example.com", name: "Vertrag Test", subject: "Zusage Teststr. 12", text: "Guten Tag,\n\nich habe gestern die Zusage für die Wohnung Teststr. 12, 10115 Berlin bekommen. Wann bekomme ich den Mietvertrag und wie läuft das mit der Kaution?\n\nVertrag Test" });
+      assert(v.priority === 1 && (v.signals as { type: string }[]).some((x) => x.type === "vertragsphase"), JSON.stringify(v.signals));
+      await sendFromUi(lena, Number(v.id), { awaitReply: false });
+      const vk = await sql`select * from ticket.tasks where ticket_id = ${v.id}`;
+      if (vk.length) assert(vk[0].status === "offen" && vk[0].priority === 1 && /Abschluss-Chance/.test(vk[0].text), JSON.stringify(vk[0]));
     });
     await check("moovin-Anbindung wieder einschalten", async () => {
       await admin.goto(`${BASE}/objekte`);
