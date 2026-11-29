@@ -4,14 +4,17 @@ import { sendAction, regenerateAction, closeAction } from "./actions";
 
 type Action = { id: number; label: string; status: string; blocked_reason: string | null; type: string };
 
-export function DraftPanel(props: { ticketId: number; draftId: number | null; draftText: string; actions: Action[]; recipient: string; editable: boolean; awaitsReply?: boolean; lastOutId?: number | null }) {
+export function DraftPanel(props: { ticketId: number; draftId: number | null; draftText: string; actions: Action[]; recipient: string; editable: boolean; awaitsReply?: boolean; lastOutId?: number | null; openTaskId?: number | null }) {
   const [text, setText] = useState(props.draftText);
   const [selected, setSelected] = useState<number[]>(props.actions.filter((a) => a.status === "vorgeschlagen").map((a) => a.id));
   const [msg, setMsg] = useState<{ ok: boolean; text: string } | null>(null);
   const [awaitReply, setAwaitReply] = useState(!!props.awaitsReply);
+  const [taskDone, setTaskDone] = useState(false);
+  // Entsteht beim Senden eine Aufgabe für den AM (manuelle Aktion ausgewählt) oder gibt es schon eine offene? Dann das Häkchen anbieten
+  const taskAhead = !!props.openTaskId || props.actions.some((a) => selected.includes(a.id) && /^Aufgabe für den AM/.test(a.label));
   const [pending, start] = useTransition();
   const send = (force: boolean) => start(async () => {
-    const r = await sendAction(props.ticketId, props.draftId!, text, selected, { awaitReply, knownLastMessageId: props.lastOutId ?? null, force });
+    const r = await sendAction(props.ticketId, props.draftId!, text, selected, { awaitReply, knownLastMessageId: props.lastOutId ?? null, force, taskDone: taskAhead && taskDone });
     if (r.conflict) {
       if (confirm(r.message)) send(true); else setMsg({ ok: false, text: "Nicht gesendet – bitte Verlauf prüfen (Seite neu laden)." });
       return;
@@ -78,6 +81,12 @@ export function DraftPanel(props: { ticketId: number; draftId: number | null; dr
         <input type="checkbox" name="awaitReply" className="accent-navy" checked={awaitReply} onChange={(e) => setAwaitReply(e.target.checked)} />
         Rückfrage an den Bewerber – Ticket wartet auf seine Antwort
       </label>
+      {taskAhead && (
+        <label className="flex items-center gap-2 text-sm text-ink" data-testid="task-done-label">
+          <input type="checkbox" name="taskDone" className="accent-navy" checked={taskDone} onChange={(e) => setTaskDone(e.target.checked)} />
+          Aufgabe gleich als erledigt markieren – ich habe das in moovin schon gemacht (sonst bleibt sie unter „Offene Aufgaben“)
+        </label>
+      )}
 
       {msg && <div className={`rounded-lg px-3 py-2 text-sm ${msg.ok ? "bg-emerald-50 text-emerald-800" : "bg-pink-50 text-pink"}`}>{msg.text}</div>}
 

@@ -4,7 +4,7 @@ import { sql } from "@/lib/db";
 import { requireAgent, canSeeTicket } from "@/lib/auth";
 import { sendDraft, analyzeTicket, closeTicket, SendConflict } from "@/lib/pipeline";
 import { audit } from "@/lib/audit";
-import { addNote, mergeTickets, touchPresence, othersViewing, leavePresence, setTaskDone, effectiveAssignee, reopenTicket } from "@/lib/workflow";
+import { addNote, mergeTickets, touchPresence, othersViewing, leavePresence, setTaskDone, completeOpenTask, effectiveAssignee, reopenTicket } from "@/lib/workflow";
 
 async function guard(ticketId: number) {
   const agent = await requireAgent();
@@ -13,13 +13,16 @@ async function guard(ticketId: number) {
   return agent;
 }
 
-export async function sendAction(ticketId: number, draftId: number, text: string, actionIds: number[], opts: { awaitReply: boolean; knownLastMessageId: number | null; force?: boolean }) {
+export async function sendAction(ticketId: number, draftId: number, text: string, actionIds: number[], opts: { awaitReply: boolean; knownLastMessageId: number | null; force?: boolean; taskDone?: boolean }) {
   const agent = await guard(ticketId);
   try {
     const r = await sendDraft({ ticketId, draftId, actor: `am:${agent.email}`, finalText: text, actionIds, awaitReply: opts.awaitReply, knownLastMessageId: opts.knownLastMessageId, force: opts.force });
+    // Häkchen „Aufgabe gleich als erledigt markieren“: der AM hat den moovin-Schritt schon gemacht
+    const done = opts.taskDone ? await completeOpenTask(ticketId, `am:${agent.email}`) : null;
     revalidatePath(`/tickets/${ticketId}`);
+    revalidatePath("/mein");
     const failed = r.results.filter((x) => !x.ok);
-    return { ok: true, conflict: false, message: `Antwort ${r.delivery === "simuliert" ? "(simuliert) " : ""}versendet${opts.awaitReply ? " – wartet auf Antwort des Bewerbers" : ""}${r.results.length ? `, ${r.results.length - failed.length}/${r.results.length} Aktionen ausgeführt` : ""}.`, failed };
+    return { ok: true, conflict: false, message: `Antwort ${r.delivery === "simuliert" ? "(simuliert) " : ""}versendet${opts.awaitReply ? " – wartet auf Antwort des Bewerbers" : ""}${r.results.length ? `, ${r.results.length - failed.length}/${r.results.length} Aktionen ausgeführt` : ""}${done ? ", Aufgabe als erledigt markiert" : ""}.`, failed };
   } catch (e) {
     return { ok: false, conflict: e instanceof SendConflict, message: (e as Error).message, failed: [] };
   }
