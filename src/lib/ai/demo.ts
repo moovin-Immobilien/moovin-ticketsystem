@@ -11,8 +11,9 @@ const RULES: [Intent, RegExp][] = [
   ["technik_login", /(passwort|login|einloggen|anmelden geht nicht|fehlermeldung|lädt nicht|nect|selbstauskunft funktioniert)/i],
   ["nicht_zustaendig", /(heizung|schimmel|nebenkostenabrechnung|mangel|meine wohnung .* defekt|hausverwaltung)/i],
   ["rueckzug", /(zurückziehen|kein interesse mehr|ziehe .* zurück|anderweitig fündig|withdraw)/i],
-  ["termin_verschieben", /(verschieben|anderen termin|später kommen|reschedule|other (time|date))/i],
+  // Absage vor Verschiebewunsch: wer absagt und nebenbei nach einem anderen Termin fragt, sagt ab (Feedback Lauf 3)
   ["termin_absage", /(absag|sagen sie .* ab|nicht .{0,40}(kommen|teilnehmen)|schaffe es nicht|cancel)/i],
+  ["termin_verschieben", /(verschieben|anderen termin|später kommen|reschedule|other (time|date))/i],
   ["termin_bestaetigen", /(ich komme|komme gerne|nehme (gerne )?teil|bestätige|bin dabei|zusage|i will (attend|come)|confirm)/i],
   ["unterlagen_nachreichen", /(anbei|im anhang|unterlagen|nachweis|schufa|attached|documents)/i],
   ["interesse_bestaetigen", /(weiterhin interesse|interesse bestätigen|möchte die wohnung|still interested)/i],
@@ -26,7 +27,8 @@ function demoSignals(text: string, intent: Intent, hasAttachments: boolean): { t
   const out: { type: string; evidence: string; deadline: string }[] = [];
   const hit = (type: string, re: RegExp, deadline = "") => { const m = text.match(re); if (m) out.push({ type, evidence: m[0].slice(0, 100), deadline }); };
   if (hasAttachments) out.push({ type: "unterlagen_eingegangen", evidence: "Anhang", deadline: "" });
-  hit("zusage_nach_besichtigung", /(wohnung (sehr )?gerne (nehmen|anmieten)|möchten? (die wohnung )?(gerne )?anmieten|wir nehmen die wohnung|would like to (take|rent) the (flat|apartment))/i);
+  // Anmietwunsch zählt nur mit Hinweis auf eine erfolgte Besichtigung (Feedback Lauf 3: ohne Besichtigung keine Prio)
+  if (/(besichtig|viewing)/i.test(text)) hit("zusage_nach_besichtigung", /(wohnung (sehr )?gerne (nehmen|anmieten)|möchten? (die wohnung )?(gerne )?anmieten|wir nehmen die wohnung|would like to (take|rent) the (flat|apartment))/i);
   hit("vertragsphase", /(mietvertrag|mietangebot|kaution|unterschrift|unterschreiben|schlüsselübergabe|lease agreement|deposit)/i);
   const dm = text.match(/\b(\d{1,2})\.(\d{1,2})\.(\d{4})?/);
   const deadline = dm ? `${dm[3] ?? new Date().getFullYear()}-${dm[2].padStart(2, "0")}-${dm[1].padStart(2, "0")}` : "";
@@ -98,7 +100,7 @@ export async function runDemoAgent(i: AgentInput): Promise<AgentOutput> {
         if (!obj) awaits = true;
         act({ type: "termin_verschieben_wunsch", manual: true, text: i.newMessage.slice(0, 300) }); conf = 0.8; break;
       case "interesse_bestaetigen":
-        body = "vielen Dank für Ihre Nachricht. Ihren Wunsch, die Wohnung anzumieten, geben wir an den zuständigen Ansprechpartner weiter. Bitte bestätigen Sie Ihr Mietinteresse zusätzlich über den Button in der E-Mail „Wollen Sie die Wohnung mieten?“ – falls Sie das bereits getan haben, ist nichts weiter nötig. Ihr Ansprechpartner meldet sich zu den nächsten Schritten."; act({ type: "interesse_setzen", interest: "interessiert", manual: true }); conf = 0.85; break;
+        body = "vielen Dank für Ihre Nachricht. Ihren Wunsch, die Wohnung anzumieten, geben wir an den zuständigen Ansprechpartner weiter. Bitte bestätigen Sie Ihr Mietinteresse zusätzlich über den Button in der E-Mail „Wollen Sie die Wohnung mieten?“ – falls Sie das bereits getan haben, ist nichts weiter nötig." + LOGIN_HINT; act({ type: "interesse_setzen", interest: "interessiert", manual: true }); conf = 0.85; break;
       case "rueckzug":
         body = "vielen Dank für Ihre Rückmeldung. Wir geben Ihren Rückzug an Ihren Ansprechpartner weiter. Wir wünschen Ihnen alles Gute bei der Wohnungssuche.";
         act({ type: "interesse_setzen", interest: "zurueckgezogen", manual: true }); conf = 0.88; break;
