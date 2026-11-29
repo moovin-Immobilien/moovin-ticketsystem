@@ -117,7 +117,8 @@ export default async function TicketPage(props: PageProps<"/tickets/[id]">) {
             {isOpen ? (
               <DraftPanel key={draft?.id ?? 0} ticketId={ticketId} draftId={draft?.id ? Number(draft.id) : null} draftText={draft?.body_text ?? ""}
                 actions={actions.map((a) => ({ id: Number(a.id), label: a.label, status: a.status, blocked_reason: a.blocked_reason, type: a.type }))}
-                recipient={t.reply_to_email ?? t.sender_email} editable={draftEditable && !t.merged_into} awaitsReply={!!analysis.awaits_reply} lastOutId={lastOutId} />
+                recipient={t.reply_to_email ?? t.sender_email} editable={draftEditable && !t.merged_into} awaitsReply={!!analysis.awaits_reply} lastOutId={lastOutId}
+                openTaskId={tasks.find((k) => k.status === "offen") ? Number(tasks.find((k) => k.status === "offen")!.id) : null} />
             ) : (
               <div className="space-y-3">
                 <p className="text-sm text-muted flex items-center gap-3">

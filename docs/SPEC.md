@@ -176,6 +176,10 @@ Anzahl Termin-Absagen (→ No-Show-Effekt), offene/überfällige Tickets.
   Besichtigung, mit Frist, Vertragsphase); Beschwerde über eine Absage → „intern prüfen“, kein Login-Hinweis; Notfall am Besichtigungstag (niemand
   vor Ort) → Hotline 040-22 61 630 50 und Eskalation; Anmietwunsch ohne Besichtigung → eine Aufgabe „Hohes Interesse – Abschlusschance“, Stufe 3;
   Anrede nie als Doppelform „Frau/Herr“.
+- Aufgaben und Abschluss-Chancen (29.11.): Ticket und Aufgabe leben getrennt – die Antwort schließt das Ticket (beantwortet bzw. automatisch
+  erledigt), die Aufgabe bleibt unter „Offene Aufgaben“, bis der AM sie abhakt. Entsteht die Aufgabe aus einem Stufe-1-Signal (Anmietwunsch nach
+  Besichtigung, Frist, Vertragsphase), hat sie Stufe 1 (markiert, 2 Arbeitsstunden) und steht ganz oben. Beim Senden kann der AM „Aufgabe gleich
+  als erledigt markieren“ anhaken (Standard: aus), wenn er den moovin-Schritt schon gemacht hat; ein Pop-up gibt es nicht.
 
 
 ### 4.12 Ticket-Intelligenz: Chancen erkennen, richtig sortieren
