@@ -35,7 +35,7 @@ function demoSignals(text: string, intent: Intent, hasAttachments: boolean): { t
   hit("konkurrenz_frist", /(andere(n|s)? (zusage|angebot)|(muss|müssen) (mich|uns) bis [^.!?\n]{1,30} entscheiden|entscheid\w* bis|frist bis)/i, deadline);
   if (/(heute|morgen)/i.test(text)) hit("termin_bald", /(termin|besichtigung)[^.!?\n]{0,60}(heute|morgen)|(heute|morgen)[^.!?\n]{0,60}(termin|besichtigung)/i);
   if (intent === "rueckzug") hit("rueckzug_spaet", /(nach der besichtigung|doch nicht|vor dem vertrag)/i);
-  if (!["nicht_zustaendig", "spam", "intern_system"].includes(intent)) hit("eskalation", /(zum (dritten|wiederholten|x-ten) mal|anwalt|mieterverein|verbraucherzentrale|bewertung)/i);
+  if (!["nicht_zustaendig", "spam", "intern_system"].includes(intent)) hit("eskalation", /(zum (dritten|wiederholten|x-ten) mal|anwalt|mieterverein|verbraucherzentrale|bewertung|niemand (da|hier|vor ort)|keiner (da|hier)|warten (seit|schon) \d+ minuten)/i);
   if (intent === "sonstiges" && !hasAttachments && !/\?/.test(text) && text.replace(/\s+/g, " ").length < 220)
     hit("kein_handlungsbedarf", /(vielen dank|danke(schön)?|thank you|thanks|abwesen|out of office|automatische antwort|lesebestätigung)[^\n]{0,60}/i);
   return out;
@@ -88,7 +88,7 @@ export async function runDemoAgent(i: AgentInput): Promise<AgentOutput> {
     conf = 0.75;
     switch (intent) {
       case "unterlagen_nachreichen":
-        if (i.attachments.length) { body = `vielen Dank für Ihre Unterlagen (${i.attachments.map((x) => x.filename).join(", ")}). Wir haben sie entgegengenommen und legen sie in Ihrem Bewerberprofil ab; eine inhaltliche Prüfung können wir an dieser Stelle noch nicht bestätigen.\n\nHinweis: Alle Unterlagen pflegen Sie am einfachsten in Ihrem moovin Login. Bitte stellen Sie sicher, dass dort alle Unterlagen hinterlegt sind.`; act({ type: "dokumente_ablegen", manual: true }); conf = 0.85; }
+        if (i.attachments.length) { body = `vielen Dank für Ihre Nachricht. Bitte laden Sie Ihre Unterlagen in Ihrem Profil hoch.\n\nHinweis: Alle Unterlagen pflegen Sie am einfachsten in Ihrem moovin Login unter https://app.moovin.de/r/login. Stellen Sie bitte sicher, dass dort alle Unterlagen hinterlegt sind, damit wir Ihre Bewerbung schnellstmöglich bearbeiten können.`; act({ type: "dokumente_ablegen", manual: true }); conf = 0.85; }
         else { body = "vielen Dank für Ihre Nachricht. Bitte laden Sie Ihre Unterlagen in Ihrem moovin Profil hoch; dort sehen Sie auch, welche Dokumente noch benötigt werden."; needs = true; reason = "Unterlagen angekündigt, aber keine Anhänge gefunden"; conf = 0.5; }
         break;
       case "termin_bestaetigen":
@@ -98,14 +98,17 @@ export async function runDemoAgent(i: AgentInput): Promise<AgentOutput> {
       case "termin_verschieben":
         body = (obj ? `vielen Dank für Ihre Nachricht${obj}.` : "vielen Dank für Ihre Nachricht. Leider können wir Ihrer E-Mail nicht entnehmen, um welche Wohnung es geht. Schreiben Sie uns bitte kurz die Adresse oder die Inserats-Kennung.") + "\n\nWenn der Termin für Sie nicht passt, sagen Sie ihn bitte über den Link in Ihrer Einladungsmail ab. Nur so können wir Sie bei künftigen Terminen für diese Wohnung berücksichtigen.\n\nNach Absage des Termins können wir Sie bei etwaigen Folgeterminen berücksichtigen, wir können leider nicht garantieren, dass es weitere Termine gibt.";
         if (!obj) awaits = true;
-        act({ type: "termin_verschieben_wunsch", manual: true, text: i.newMessage.slice(0, 300) }); conf = 0.8; break;
+        conf = 0.8; break; // keine Aufgabe: der Interessent sagt selbst über die Einladungsmail ab (H.2)
       case "interesse_bestaetigen":
-        body = "vielen Dank für Ihre Nachricht. Ihren Wunsch, die Wohnung anzumieten, geben wir an den zuständigen Ansprechpartner weiter. Bitte bestätigen Sie Ihr Mietinteresse zusätzlich über den Button in der E-Mail „Wollen Sie die Wohnung mieten?“ – falls Sie das bereits getan haben, ist nichts weiter nötig." + LOGIN_HINT; act({ type: "interesse_setzen", interest: "interessiert", manual: true }); conf = 0.85; break;
+        body = "vielen Dank für Ihre Nachricht.\n\nWichtig: Ihr Mietinteresse bestätigen Sie nach der Besichtigung über den Button „Bewerbung vervollständigen“ in der E-Mail „Wollen Sie die Wohnung mieten?“. Falls Sie das bereits getan haben, ist nichts weiter nötig. Ihren Wunsch, die Wohnung anzumieten, geben wir an den zuständigen Ansprechpartner weiter." + (/(besichtig|viewing)/i.test(text) ? " Wir melden uns kurzfristig." : " Eine Zusage, ein Vorzug oder eine Einschätzung der Chancen ist damit nicht verbunden.") + LOGIN_HINT; act({ type: "interesse_setzen", interest: "interessiert", manual: true }); conf = 0.85; break;
       case "rueckzug":
         body = "vielen Dank für Ihre Rückmeldung. Wir geben Ihren Rückzug an Ihren Ansprechpartner weiter. Wir wünschen Ihnen alles Gute bei der Wohnungssuche.";
         act({ type: "interesse_setzen", interest: "zurueckgezogen", manual: true }); conf = 0.88; break;
       case "besichtigung_frage":
-        body = `vielen Dank für Ihre Frage${obj}. Datum, Uhrzeit und Treffpunkt Ihrer Besichtigung finden Sie in Ihrer Einladungs-E-Mail und in Ihrem moovin Profil. Bitte kommen Sie pünktlich zum dort genannten Treffpunkt. Sollten Sie sich verspäten oder vor Ort niemanden antreffen, antworten Sie bitte kurz auf diese E-Mail.`; needs = true; reason = "moovin-Anbindung aus: Termin bitte in moovin nachsehen"; break;
+        body = /(niemand (da|hier|vor ort)|keiner (da|hier)|kommt (noch )?jemand|warten (seit|schon))/i.test(text)
+          ? `vielen Dank für Ihre Nachricht, und entschuldigen Sie die Umstände bei der Besichtigung${obj}.\n\nMelden Sie bitte den Notfall über die Hotline: 040-22 61 630 50.\n\nTreffpunkt und Details zum Termin finden Sie in Ihrer Einladungsmail und in Ihrem moovin Login unter https://app.moovin.de/r/login. Dort sehen Sie auch, ob sich am Termin etwas geändert hat.\n\nSollte es danach weiterhin Unklarheiten geben, antworten Sie bitte kurz auf diese E-Mail.`
+          : `vielen Dank für Ihre Frage${obj}. Datum, Uhrzeit und Treffpunkt Ihrer Besichtigung finden Sie in Ihrer Einladungs-E-Mail und in Ihrem moovin Profil. Bitte kommen Sie pünktlich zum dort genannten Treffpunkt. Sollten Sie sich verspäten, antworten Sie bitte kurz auf diese E-Mail.`;
+        needs = true; reason = "moovin-Anbindung aus: Termin bitte in moovin nachsehen"; break;
       case "bewerbungsstatus":
         body = obj
           ? `vielen Dank für Ihre Nachricht${obj}. Haben Sie Ihr Interesse an der Wohnung nach der Besichtigung über den Button in der E-Mail „Wollen Sie die Wohnung mieten?“ bereits bestätigt? Dies ist Voraussetzung für den weiteren Prozess. Bitte prüfen Sie Ihren moovin Login, hier erscheinen alle notwendigen nächsten Schritte und Sie können den Stand der Bewerbung einsehen.`
@@ -161,7 +164,7 @@ export async function runDemoAgent(i: AgentInput): Promise<AgentOutput> {
       body = "vielen Dank für Ihre Rückmeldung. Wir haben vermerkt, dass Sie Ihre Bewerbung zurückziehen. Wir wünschen Ihnen alles Gute bei der Wohnungssuche.";
       if (app) act({ type: "interesse_setzen", application_id: app.id, interest: "zurueckgezogen" }); conf = 0.88; break;
     case "beschwerde":
-      body = "vielen Dank für Ihre Nachricht. Es tut uns leid, dass Sie unzufrieden sind. Ihr Ansprechpartner meldet sich persönlich bei Ihnen."; needs = true; reason = "Beschwerde"; conf = 0.6; break;
+      body = "vielen Dank für Ihre Nachricht. Wir können nachvollziehen, dass Sie unzufrieden sind. Ihre Beschwerde werden wir intern prüfen."; needs = true; reason = "Beschwerde"; conf = 0.6; break;
     case "nicht_zustaendig":
       body = "vielen Dank für Ihre Nachricht. Für Anliegen zu bestehenden Mietverhältnissen ist die jeweilige Hausverwaltung bzw. Ihr Vermieter zuständig; die Kontaktdaten finden Sie in Ihrem Mietvertrag."; needs = true; reason = "Kein Interessenten-Anliegen"; conf = 0.6; break;
     case "wohnungssuche_allgemein":
