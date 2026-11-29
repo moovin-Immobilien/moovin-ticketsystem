@@ -257,16 +257,13 @@ async function testbatterie(admin: Page, lena: Page) {
     dashBefore = await admin.locator('[data-testid="dashboard"] .grid').first().innerText();
     const sentBefore = brevo.sent.length;
     const writesBefore = await moovinWrites();
-    // Verschiebewunsch (bekannte Bewerberin mit Termin → Aktion; beim Testticket als Aufgabe, Mail an den AM gesperrt)
+    // Verschiebewunsch (Testticket = ohne moovin-Aufruf): keine Aktion, keine Aufgabe, keine Mail an den AM – der Interessent sagt selbst über die Einladungsmail ab (Paket 3, H.2)
     const t = await testTicketViaForm(admin, { from: "julia.becker@example.net", name: "Julia Becker", subject: "Termin verschieben?", body: "Könnte ich den Besichtigungstermin auf Samstag verschieben?" });
     assert(t.is_test && !t.test_run, `is_test ${t.is_test}`);
-    const [act] = await sql`select * from ticket.actions where ticket_id = ${t.id} and type = 'termin_verschieben_wunsch'`;
-    assert(act && act.payload.manual && act.status === "vorgeschlagen", `Aktion: ${JSON.stringify(act)}`);
+    assert(!(await sql`select 1 from ticket.actions where ticket_id = ${t.id} and type = 'termin_verschieben_wunsch'`).length, "Verschiebewunsch-Aktion trotz Testticket");
     assert(await admin.locator('[data-testid="badge-test"]').count() >= 1, "Badge TEST fehlt im Ticket");
     await sendFromUi(admin, Number(t.id), { awaitReply: false });
-    const [a2] = await sql`select status, result from ticket.actions where id = ${act.id}`;
-    assert(a2.status === "ausgefuehrt" && a2.result.delivery === "simuliert", JSON.stringify(a2));
-    assert((await sql`select 1 from ticket.tasks where ticket_id = ${t.id} and type = 'verschiebewunsch'`).length, "keine Aufgabe");
+    assert(!(await sql`select 1 from ticket.tasks where ticket_id = ${t.id}`).length, "Aufgabe für Verschiebewunsch angelegt");
     // Datenschutz (Weiterleitung an datenschutz@moovin.de gesperrt)
     const d = await testTicketViaForm(admin, { from: "erika.muster@example.org", name: "Erika Muster", subject: "DSGVO", body: "Bitte löschen Sie meine Daten gemäß DSGVO." });
     const [dact] = await sql`select id from ticket.actions where ticket_id = ${d.id} and type = 'datenschutz_weiterleiten'`;
@@ -281,9 +278,8 @@ async function testbatterie(admin: Page, lena: Page) {
     const outs = await sql`select delivery_status from ticket.messages where ticket_id in (${t.id}, ${d.id}) and direction = 'out'`;
     assert(outs.length === 2 && outs.every((m) => m.delivery_status === "simuliert"), JSON.stringify(outs));
     const locks = await sql`select detail from ticket.audit_log where ticket_id in (${t.id}, ${d.id}) and kind = 'mail_out'`;
-    assert(locks.length === 3 && locks.every((l) => l.detail.mode === "test_gesperrt"), JSON.stringify(locks.map((l) => l.detail)));
+    assert(locks.length === 2 && locks.every((l) => l.detail.mode === "test_gesperrt"), JSON.stringify(locks.map((l) => l.detail)));
     assert(locks.some((l) => Array.isArray(l.detail.cc) && l.detail.cc.includes("datenschutz@moovin.de")), "CC an den Datenschutz fehlt im Audit");
-    assert(locks.some((l) => String(l.detail.to).endsWith("@moovin.de") && l.detail.reason === "Testticket"), "interne Mail nicht über das Kennzeichen gesperrt");
     assert((await moovinWrites()) === writesBefore, "Schreibaufruf an moovin");
   });
 
