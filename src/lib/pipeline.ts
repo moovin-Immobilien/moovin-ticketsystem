@@ -210,6 +210,10 @@ export async function analyzeTicket(ticketId: number, actor = "system", warnings
     r.needs_human_reason = [r.needs_human_reason, ...warnings].filter(Boolean).join("; ").slice(0, 500);
     for (const w of warnings) await addNote(ticketId, "system", w, "system");
   }
+  // Anrede: keine Doppelform „Frau/Herr Nachname“ – bei unklarem Geschlecht neutral „Guten Tag,“ / „Hello,“ (Feedback Lauf 4, H.4)
+  r.reply_text = r.reply_text
+    .replace(/^(Guten Tag|Hallo|Sehr geehrte\/r)\s+(Frau\/Herr|Herr\/Frau|Frau oder Herr)\s+[^\n,]*,?/m, "Guten Tag,")
+    .replace(/^(Dear)\s+(Ms\/Mr|Mr\/Ms|Sir\/Madam|Sir or Madam)\s*[^\n,]*,?/m, "Hello,");
   // Rückfrage an den Bewerber? (Fallback, falls das Modell das Feld nicht liefert: Fragezeichen im Antworttext nach der Anrede)
   if (typeof r.awaits_reply !== "boolean") r.awaits_reply = /\?\s*$/m.test(r.reply_text.split("\n").slice(1).join("\n"));
 
@@ -231,9 +235,13 @@ export async function analyzeTicket(ticketId: number, actor = "system", warnings
     if (!moovinWrite) {
       // Livetest ohne moovin (bzw. Testticket): keine IDs, kein moovin-Aufruf – der AM bekommt nach Freigabe eine Aufgabe
       if (!MANUAL_ACTIONS.includes(a.type)) continue;
+      // Verschiebewunsch ohne API: der Interessent sagt selbst über die Einladungsmail ab – keine Aufgabe, keine Mail an den AM (Feedback Lauf 4, H.2)
+      if (a.type === "termin_verschieben_wunsch") continue;
       if (a.type === "dokumente_ablegen" && !atts.length) continue;
       if (a.type === "interesse_setzen" && !["interessiert", "zurueckgezogen"].includes(a.interest)) continue;
       if (seen.has(a.type)) continue;
+      // Anmietwunsch: eine Aufgabe „Hohes Interesse – Abschlusschance“, keine zusätzliche Notiz mit demselben Inhalt (H.8)
+      if (a.type === "notiz" && (r.actions ?? []).some((x) => x.type === "interesse_setzen" && x.interest === "interessiert")) continue;
       seen.add(a.type);
       valid.push({ ...a, application_id: "", appointment_id: "", manual: true });
       continue;
@@ -374,7 +382,7 @@ function actionLabel(a: ProposedAction, ctx: ApplicantContext | null, isTest = f
       case "termin_bestaetigen": return `${pre}Teilnahme am Besichtigungstermin in moovin bestätigen`;
       case "termin_absagen": return `${pre}Besichtigungstermin in moovin absagen und Platz freigeben`;
       case "termin_verschieben_wunsch": return `Verschiebewunsch per Mail an den AM: „${a.text.slice(0, 120)}“`;
-      case "interesse_setzen": return a.interest === "zurueckgezogen" ? `${pre}Bewerbung in moovin zurückziehen` : `${pre}Interesse in moovin vermerken`;
+      case "interesse_setzen": return a.interest === "zurueckgezogen" ? `${pre}Bewerbung in moovin zurückziehen` : `${pre}Hohes Interesse – Abschlusschance (in moovin vermerken)`;
       case "notiz": return `${pre}Notiz in moovin eintragen: „${a.text.slice(0, 140)}“`;
       default: break;
     }
