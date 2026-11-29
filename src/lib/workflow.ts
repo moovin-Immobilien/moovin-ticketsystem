@@ -89,6 +89,13 @@ export async function taskForAction(a: { id: number; ticket_id: number; type: st
   else if (manual && a.type === "termin_bestaetigen") { type = "manuell"; text = "Teilnahme am Besichtigungstermin in moovin bestätigen"; }
   else if (manual && a.type === "termin_absagen") { type = "manuell"; text = "Besichtigungstermin in moovin absagen und Platz freigeben"; }
   if (!type) return null;
+  // Abschluss-Chance (Stufe 1 laut Signal: Anmietwunsch nach Besichtigung, Frist, Vertragsphase): Aufgabe steht markiert ganz oben, 2 Arbeitsstunden
+  const [t] = await sql`select signals from ticket.tickets where id = ${a.ticket_id}`;
+  const chance = ((t?.signals ?? []) as Signal[]).some((s) => s.stage === 1 && ["zusage_nach_besichtigung", "konkurrenz_frist", "vertragsphase"].includes(s.type));
+  if (chance) {
+    if (!/Abschluss-?[Cc]hance/.test(text)) text = `Abschluss-Chance: ${text}`;
+    return createTask({ ticketId: a.ticket_id, type, text, assignee: a.assignee_email, actionId: a.id, priority: 1, due: addWorkingHours(new Date(), 2) });
+  }
   return createTask({ ticketId: a.ticket_id, type, text, assignee: a.assignee_email, actionId: a.id });
 }
 
@@ -107,14 +114,21 @@ export async function signalTasks(ticketId: number, createNew: boolean) {
   }
 }
 
-/** Wiedereröffnen durch den AM (Reiter „Erledigt“): beantwortete oder geschlossene Tickets zurück in die Bearbeitung. */
+/** Wiedereöffnen durch den AM (Reiter „Erledigt“): beantwortete oder geschlossene Tickets zurück in die Bearbeitung. */
 export async function reopenTicket(ticketId: number, actor: string) {
   const [t] = await sql`update ticket.tickets set status = 'in_bearbeitung', reopened_at = now(), closed_at = null, auto_handled = false, auto_closed = false,
             waiting_since = null, waiting_reminded_at = null, due_at = coalesce(due_at, ${dueDate(new Date())}), updated_at = now()
             where id = ${ticketId} and status in ('beantwortet','geschlossen','wartet') and merged_into is null returning id`;
-  if (!t) throw new Error("Ticket kann nicht wiedereröffnet werden");
-  await addNote(ticketId, actor.replace(/^am:/, ""), "Ticket manuell wiedereröffnet.", "system");
+  if (!t) throw new Error("Ticket kann nicht wiedereöffnet werden");
+  await addNote(ticketId, actor.replace(/^am:/, ""), "Ticket manuell wiedereöffnet.", "system");
   await audit(actor, "ticket", { event: "wiedereroeffnet", manuell: true }, ticketId);
+}
+
+/** Beim Senden: „Aufgabe gleich als erledigt markieren“ – die offene Aufgabe des Tickets wird abgehakt (der AM hat es schon in moovin gemacht). */
+export async function completeOpenTask(ticketId: number, actor: string) {
+  const [k] = await sql`select id from ticket.tasks where ticket_id = ${ticketId} and status = 'offen' order by id limit 1`;
+  if (k) await setTaskDone(Number(k.id), actor, true);
+  return k ? Number(k.id) : null;
 }
 
 export async function setTaskDone(taskId: number, actor: string, done: boolean) {
