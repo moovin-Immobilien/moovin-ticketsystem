@@ -68,7 +68,7 @@ export default async function TicketPage(props: PageProps<"/tickets/[id]">) {
               ? <span className="badge bg-emerald-50 text-emerald-700">gegengelesen</span>
               : <form action={reviewedAction.bind(null, ticketId)}><button className="badge bg-white border border-line text-navy hover:bg-canvas">Als gegengelesen markieren</button></form>)}
             {t.status === "wartet" && <span className="badge bg-slate-100 text-slate-600">wartet seit {fmtLong(t.waiting_since)}</span>}
-            {t.reopened_at && <span className="badge bg-amber-50 text-amber-700">wiedereröffnet {fmtLong(t.reopened_at)}</span>}
+            {t.reopened_at && <span className="badge bg-amber-50 text-amber-700">wiedereöffnet {fmtLong(t.reopened_at)}</span>}
             <span className="text-muted">Eingang {fmtLong(t.created_at)}{t.due_at ? ` · fällig ${fmtLong(t.due_at)}` : ""}</span>
           </div>
         </div>
@@ -117,12 +117,13 @@ export default async function TicketPage(props: PageProps<"/tickets/[id]">) {
             {isOpen ? (
               <DraftPanel key={draft?.id ?? 0} ticketId={ticketId} draftId={draft?.id ? Number(draft.id) : null} draftText={draft?.body_text ?? ""}
                 actions={actions.map((a) => ({ id: Number(a.id), label: a.label, status: a.status, blocked_reason: a.blocked_reason, type: a.type }))}
-                recipient={t.reply_to_email ?? t.sender_email} editable={draftEditable && !t.merged_into} awaitsReply={!!analysis.awaits_reply} lastOutId={lastOutId} />
+                recipient={t.reply_to_email ?? t.sender_email} editable={draftEditable && !t.merged_into} awaitsReply={!!analysis.awaits_reply} lastOutId={lastOutId}
+                openTaskId={tasks.find((k) => k.status === "offen") ? Number(tasks.find((k) => k.status === "offen")!.id) : null} />
             ) : (
               <div className="space-y-3">
                 <p className="text-sm text-muted flex items-center gap-3">
                   <span>{t.status === "wartet" ? "Ticket wartet auf die Antwort des Bewerbers. Seine Antwort holt es automatisch zurück." : `Ticket ist ${t.status}. Neue Mails des Absenders öffnen es automatisch wieder.`}</span>
-                  {!t.merged_into && <form action={reopenAction.bind(null, ticketId)}><button className="badge bg-white border border-line text-navy hover:bg-canvas" data-testid="reopen">Wiedereröffnen</button></form>}
+                  {!t.merged_into && <form action={reopenAction.bind(null, ticketId)}><button className="badge bg-white border border-line text-navy hover:bg-canvas" data-testid="reopen">Wiedereöffnen</button></form>}
                 </p>
                 {actions.length > 0 && (
                   <ul className="text-sm space-y-1">
