@@ -171,6 +171,11 @@ Anzahl Termin-Absagen (→ No-Show-Effekt), offene/überfällige Tickets.
   Rückzug und Beschwerde (dort entsteht die eine Aufgabe für den AM); kein „Ihr Ansprechpartner meldet sich“ als Fallback. Jede Antwort endet
   mit dem Hinweis auf den Login. Bei Datenschutz-Anliegen geht die Antwort mit datenschutz@moovin.de in Kopie (`messages.cc_email`), die
   separate Weiterleitung entfällt.
+- Feedback-Paket 3 (Lauf 4): Unterlagen per Mail → keine Eingangsbestätigung, nur die Bitte, sie im Profil hochzuladen (Aufgabe für den AM bleibt);
+  Verschiebewunsch ohne API → keine Aufgabe und keine Mail an den AM; „Wir melden uns kurzfristig“ nur bei Abschluss-Chancen (Anmietwunsch nach
+  Besichtigung, mit Frist, Vertragsphase); Beschwerde über eine Absage → „intern prüfen“, kein Login-Hinweis; Notfall am Besichtigungstag (niemand
+  vor Ort) → Hotline 040-22 61 630 50 und Eskalation; Anmietwunsch ohne Besichtigung → eine Aufgabe „Hohes Interesse – Abschlusschance“, Stufe 3;
+  Anrede nie als Doppelform „Frau/Herr“.
 
 
 ### 4.12 Ticket-Intelligenz: Chancen erkennen, richtig sortieren
