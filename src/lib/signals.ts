@@ -169,7 +169,7 @@ export function evaluateSignals(i: EvaluateInput): Evaluation {
   // 7 · Eskalation (Text genügt) – nur bei Anliegen, für die moovin zuständig ist
   const e = raw.get("eskalation");
   const zustaendig = !["nicht_zustaendig", "spam", "intern_system"].includes(i.intent);
-  if (zustaendig && (e || i.intent === "beschwerde")) add({ type: "eskalation", stage: 2, confirmed: true, basis: "mail", why: "Eskalation – Teamleitung informiert", evidence: e?.evidence });
+  if (zustaendig && (e || i.intent === "beschwerde")) add({ type: "eskalation", stage: 2, confirmed: true, basis: "mail", why: "Eskalation – vorrangig bearbeiten", evidence: e?.evidence });
 
   // 8 · Nachgehakt (Verlauf)
   if (i.unansweredInbound >= 2) add({ type: "nachgehakt", stage: 2, confirmed: true, basis: "daten", why: `${i.unansweredInbound} Mails ohne Antwort`, evidence: "" });

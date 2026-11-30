@@ -183,6 +183,12 @@ Anzahl Termin-Absagen (→ No-Show-Effekt), offene/überfällige Tickets.
   erledigt), die Aufgabe bleibt unter „Offene Aufgaben“, bis der AM sie abhakt. Entsteht die Aufgabe aus einem Stufe-1-Signal (Anmietwunsch nach
   Besichtigung, Frist, Vertragsphase), hat sie Stufe 1 (markiert, 2 Arbeitsstunden) und steht ganz oben. Beim Senden kann der AM „Aufgabe gleich
   als erledigt markieren“ anhaken (Standard: aus), wenn er den moovin-Schritt schon gemacht hat; ein Pop-up gibt es nicht.
+- Interne Mails (30.11.): Leitet ein Kollege (@moovin.de) eine Interessenten-Mail an mieter@ weiter (WG:/Fwd:), wird die Original-Mail ausgepackt
+  (`src/lib/inbound/forward.ts`): Absender, Name, Betreff und Text stammen aus dem zitierten Kopf, der Begleittext des Kollegen wird interne Notiz,
+  die Antwort geht an den Interessenten; der Absender gilt als unverifiziert. Interne Mails ohne weitergeleiteten Kopf werden nicht mehr automatisch
+  geschlossen, sondern liegen ohne KI-Entwurf im Allgemeinen Eingang (zuordnen oder ohne Antwort schließen). Reine Systemadressen (no-reply, Bounce,
+  ImmoScout) bleiben automatisch geschlossen. Eskalation ist nur eine Markierung („vorrangig bearbeiten“), es wird niemand per Mail informiert.
+  Angebote, mehr Miete zu zahlen, werden in der Antwort nicht aufgegriffen und sind kein Signal (keine Stufe).
 
 
 ### 4.12 Ticket-Intelligenz: Chancen erkennen, richtig sortieren
