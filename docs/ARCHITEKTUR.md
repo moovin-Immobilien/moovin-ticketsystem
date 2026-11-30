@@ -17,7 +17,7 @@
                                                    │ 7 Aktionen validieren, Signale → Stufe 1–4  │
                                                    │ 8 Auto-Regel? → senden + Aktionen           │──HMAC──▶ moovin (Schreiben)
                                                    │   sonst → Entwurf für AM                    │
-                                                   └──────────────┬────────────────────────────┘
+                                                   └──────────────┬─────────────────────────────┘
                                                                   ▼
                                                Postgres (Supabase Frankfurt, Schemas ticket/mock_moovin)
 ```
