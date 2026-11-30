@@ -16,6 +16,7 @@ import { readFileSync, existsSync } from "node:fs";
 import { join } from "node:path";
 import postgres from "postgres";
 import { parseBrevo, parsePostmark } from "../src/lib/inbound/parse";
+import { unwrapForward } from "../src/lib/inbound/forward";
 import { checkIdClaims } from "../src/lib/oidc";
 import { normalizeAddress, addressKey, matchObjects, resolveAmEmail, type CrmObject } from "../src/lib/crm/match";
 import { evaluateSignals, followUpTasks, docKind, type EvaluateInput } from "../src/lib/signals";
@@ -429,6 +430,18 @@ async function main() {
     await check("Postmark-Format bleibt unterstützt", async () => {
       const m = parsePostmark({ FromFull: { Email: "b@example.org", Name: "B" }, Subject: "S", TextBody: "T", Headers: [{ Name: "Message-ID", Value: "<x@y>" }] });
       assert(m.fromEmail === "b@example.org" && m.messageId === "<x@y>", JSON.stringify(m));
+    });
+    await check("Weiterleitung eines Kollegen wird ausgepackt (Gmail- und Outlook-Kopf), Systemadressen und externe Absender nicht", async () => {
+      const base = { to: "mieter@moovin.de", messageId: null, inReplyTo: null, references: null, authResults: null, attachments: [] };
+      const g = unwrapForward({ ...base, fromEmail: "lena.hoffmann@moovin.de", fromName: "Lena", subject: "Fwd: Frage zur Wohnung",
+        text: "Hallo Team, bitte übernehmen.\n\n---------- Forwarded message ---------\nVon: Max Muster <max.muster@example.org>\nDate: Mo., 30. Nov. 2026\nSubject: Frage zur Wohnung\nTo: <lena.hoffmann@moovin.de>\n\nGuten Tag,\nist die Wohnung noch frei?\nMax" });
+      assert(g && g.fromEmail === "max.muster@example.org" && g.fromName === "Max Muster" && g.subject === "Frage zur Wohnung" && /^Guten Tag,\nist die Wohnung/.test(g.text) && g.forwardedBy === "lena.hoffmann@moovin.de" && g.note === "Hallo Team, bitte übernehmen.", JSON.stringify(g));
+      const o = unwrapForward({ ...base, fromEmail: "jonas.weber@moovin.de", fromName: "Jonas", subject: "WG: AW: Unterlagen",
+        text: "\n\nVon: \"Erika Beispiel\" <erika@example.net>\nGesendet: Montag, 30. November 2026 09:12\nAn: Jonas Weber <jonas.weber@moovin.de>\nBetreff: AW: Unterlagen\n\nanbei die Gehaltsnachweise." });
+      assert(o && o.fromEmail === "erika@example.net" && o.fromName === "Erika Beispiel" && o.subject === "AW: Unterlagen" && o.text === "anbei die Gehaltsnachweise.", JSON.stringify(o));
+      assert(unwrapForward({ ...base, fromEmail: "no-reply@moovin.de", fromName: "", subject: "x", text: "Von: a@example.org\n\nhi" }) === null, "Systemadresse ausgepackt");
+      assert(unwrapForward({ ...base, fromEmail: "x@example.org", fromName: "", subject: "x", text: "Von: a@example.org\n\nhi" }) === null, "externer Absender ausgepackt");
+      assert(unwrapForward({ ...base, fromEmail: "lena.hoffmann@moovin.de", fromName: "", subject: "Info", text: "Hallo, kurze Info ohne Weiterleitung." }) === null, "ohne Kopf ausgepackt");
     });
     await check("Google-ID-Token: Domain, Nonce, Audience, Ablauf werden geprüft", async () => {
       const base = { iss: "https://accounts.google.com", aud: "c", exp: Math.floor(Date.now() / 1000) + 60, nonce: "n", sub: "s", email: "x@moovin.de", email_verified: true, hd: "moovin.de" };
@@ -1055,6 +1068,26 @@ async function main() {
       const ole = rows.find((r) => r.sender_email === "ole.bergmann@example.org")!;
       const back = await mailIn({ from: "ole.bergmann@example.org", name: "Ole Bergmann", subject: `Re: Ihre Anfrage [#T-${ole.id}]`, text: "Jetzt bin ich wieder da – ich suche eine 2-Zimmer-Wohnung in Hamburg, haben Sie etwas für mich?" });
       assert(Number(back.id) === Number(ole.id) && back.status === "entwurf" && !back.auto_closed, JSON.stringify({ id: back.id, s: back.status, a: back.auto_closed }));
+    });
+    await check("Interne Mails: Weiterleitung eines Kollegen → Ticket des Interessenten (unverifiziert, Notiz); interne Mail ohne Weiterleitung → Allgemeiner Eingang, nicht geschlossen", async () => {
+      const msgBefore = Number((await sql`select coalesce(max(id),0) as m from ticket.messages`)[0].m);
+      await postBrevo([brevoItem({ from: "lena.hoffmann@moovin.de", name: "Lena Hoffmann", subject: "WG: Stand meiner Bewerbung", text: "Bitte übernehmen, kam direkt an mich.\n\nVon: Sarah Klein <sarah.klein@example.org>\nGesendet: Montag, 30. November 2026 08:00\nAn: Lena Hoffmann <lena.hoffmann@moovin.de>\nBetreff: Stand meiner Bewerbung\n\nGuten Tag,\n\nwie ist der Stand meiner Bewerbung?\n\nSarah Klein" })]);
+      // Die Original-Mail wird zur Nachricht des Interessenten (neuer Absender, Betreff ohne WG:, Kopfblock entfernt) – hier im offenen Thread von Sarah
+      const m = await until(async () => (await sql`select * from ticket.messages where id > ${msgBefore} and direction = 'in' and from_email = 'sarah.klein@example.org'`)[0]);
+      assert(m.subject === "Stand meiner Bewerbung" && !/Gesendet:/.test(m.body_text) && /^Guten Tag,/.test(m.body_text), JSON.stringify(m));
+      await until(async () => (await sql`select 1 from ticket.drafts where in_message_id = ${m.id}`)[0]);
+      const [t] = await sql`select * from ticket.tickets where id = ${m.ticket_id}`;
+      assert(t.sender_email === "sarah.klein@example.org" && t.intent !== "intern_system" && !t.auto_closed && t.status !== "geschlossen", JSON.stringify({ s: t.sender_email, i: t.intent, a: t.auto_closed }));
+      assert((await sql`select 1 from ticket.audit_log where ticket_id = ${t.id} and kind = 'mail_in' and (detail->>'verified')::boolean = false and detail->>'forwarded_by' = 'lena.hoffmann@moovin.de'`).length, "Weiterleitung nicht als unverifiziert im Audit");
+      assert((await sql`select 1 from ticket.notes where ticket_id = ${t.id} and kind = 'system' and text like 'Weitergeleitet von lena.hoffmann@moovin.de%' and text like '%Bitte übernehmen%'`).length, "Notiz fehlt");
+      // Interne Mail ohne weitergeleiteten Kopf: kein Entwurf, nicht geschlossen, Allgemeiner Eingang mit Hinweis
+      const before = Number((await sql`select coalesce(max(id),0) as m from ticket.tickets`)[0].m);
+      await postBrevo([brevoItem({ from: "jonas.weber@moovin.de", name: "Jonas Weber", subject: "Kurze Frage", text: "Hallo Team, wer betreut die Teststraße?" })]);
+      const [i] = await until(async () => { const r = await sql`select * from ticket.tickets where id > ${before} and sender_email = 'jonas.weber@moovin.de' and status <> 'neu'`; return r.length ? r : null; });
+      assert(i.intent === "intern_system" && i.status !== "geschlossen" && !i.auto_closed && i.needs_human && !i.assignee_email && /Interne/.test(i.routing_note ?? ""), JSON.stringify({ i: i.intent, s: i.status, n: i.needs_human, r: i.routing_note }));
+      await lena.goto(`${BASE}/eingang`);
+      assert(await lena.locator(`[data-testid="eingang-${i.id}"]`).count() === 1, "nicht im Allgemeinen Eingang");
+      await sql`update ticket.tickets set status = 'geschlossen', closed_at = now() where id = ${i.id}`;
     });
     let chanceId = 0;
     await check("Fall C: Anmietwunsch nach Besichtigung → nie automatisch (auch bei Auto), Stufe 1 ganz oben mit „Warum oben?“", async () => {
