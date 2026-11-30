@@ -12,6 +12,13 @@ const nextConfig: NextConfig = {
       },
     },
   },
+  // Alte Adressen aus der Zeit vor „Einstellungen“ – Lesezeichen funktionieren weiter
+  async redirects() {
+    return [
+      { source: "/objekte", destination: "/einstellungen", permanent: false },
+      { source: "/autonomie", destination: "/einstellungen/autonomie", permanent: false },
+    ];
+  },
   async headers() {
     return [
       {
