@@ -1,4 +1,3 @@
-import Link from "next/link";
 import { requireAgent } from "@/lib/auth";
 import { sql } from "@/lib/db";
 import { SAMPLES } from "@/lib/samples";
@@ -22,7 +21,7 @@ export default async function SimPage(props: PageProps<"/simulieren">) {
     <div className="space-y-5">
       <div className="grid lg:grid-cols-[1fr_320px] gap-5">
         <section className="card p-6">
-          <h1 className="text-lg font-semibold text-navy mb-1">Testmail einspielen</h1>
+          <h2 className="text-lg font-semibold text-navy mb-1">Testmail einspielen</h2>
           <p className="text-sm text-muted mb-5">Simuliert eine eingehende Mail an mieter@moovin.de – genau wie der echte Webhook. Die Absender stammen aus den fiktiven Testdaten.</p>
           <SimForm samples={SAMPLES} />
         </section>
@@ -51,7 +50,6 @@ export default async function SimPage(props: PageProps<"/simulieren">) {
                 sie zählen nicht in Kennzahlen und sind für AMs ausgeblendet. Kosten: ein Lauf ≈ {TEST_CASES.length} Claude-Aufrufe (grob 2–4 $).
               </p>
             </div>
-            <Link href="/simulieren/bericht" className="text-sm text-navy underline">Testberichte →</Link>
           </div>
           <Testbatterie cases={TEST_CASES.map((c) => ({ key: c.key, name: c.name, subject: c.subject, intent: c.erwartet.intent ?? "–", stufe: c.erwartet.stufe ?? null,
             objekt: c.objekt, folgtAuf: c.folgt_auf ?? null, anhaenge: c.anhaenge?.length ?? 0 }))} openRuns={openRuns} />

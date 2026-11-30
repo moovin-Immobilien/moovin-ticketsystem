@@ -90,7 +90,10 @@ Nicht eindeutig → keine Terminaktion, Rückfrage an den Bewerber.
 
 ### 4.6 Oberfläche (AM)
 - **Login:** nur Google (Workspace moovin.de, `hd`-Prüfung, PKCE, Nonce). Erstanmeldung unbekannter Adresse → Antrag, Admin schaltet unter **Team** frei.
-- **Mein Bereich** (Startseite), fünf Reiter mit Zähler:
+- **Menü:** zwei Gruppen. *Arbeiten* (alle): Mein Bereich · Allgemeiner Eingang · Alle Tickets · Wissen. *Verwaltung* (nur Admin, mit Trenner):
+  Dashboard · Team · Einstellungen · Testphase · Audit-Log. Seitenüberschrift = Menüname; der aktive Punkt ist auch auf Unterseiten markiert.
+  Ansichten innerhalb einer Seite sind Unterreiter (Unterstrich), nicht Menüpunkte. Jede Seite ist über Menü oder Reiter erreichbar.
+- **Mein Bereich** (Startseite), Reiter mit Zähler (Zu erledigen, ▲ Chancen, Offene Aufgaben, Wartet, Automatisch erledigt, Erledigt; rechts Abwesenheit):
   - *Zu erledigen:* Entwürfe zur Freigabe und Handantworten, Überfällige oben.
   - *Offene Aufgaben:* Tabelle `tasks`; **eine Aufgabe je Ticket** als Checkliste – Punkte entstehen bei Verschiebewunsch, Rückzug, Interesse,
     Notiz-Aktion und Signalen (Fall B) und werden an die bestehende Aufgabe angehängt; Abhaken im Ticketsystem.
@@ -101,21 +104,21 @@ Nicht eindeutig → keine Terminaktion, Rückfrage an den Bewerber.
 - **Allgemeiner Eingang:** alles ohne zuständigen AM (unbekannter Absender, ohne Objekt, nicht zuständig, AM abwesend ohne Vertretung).
   Mit Grund (z. B. „gehört laut CRM zu … – noch nicht freigeschaltet“). Zuordnung per Klick zu Objekt und/oder AM; ohne AM-Auswahl
   übernimmt der AM laut CRM, sonst der AM, der das Objekt zuletzt betreut hat. Audit-Log.
-- **Alle Tickets:** Filter Offen / Meine / Allgemeiner Eingang / Wartet / Überfällig / Erledigt.
+- **Alle Tickets:** Ansichten Offen / Meine / Wartet / Überfällig / Erledigt, Filter nach Mailadresse. Den Allgemeinen Eingang gibt es nur als eigenen Menüpunkt.
 - **Ticket-Detail:** Verlauf, Bewerber-Kontext live aus moovin, KI-Analyse, editierbarer Entwurf, Aktionen (an/aus),
   „Freigeben & senden“, „Neu generieren“, „Ohne Antwort schließen“, Übernehmen, Zuordnen.
   - Interne Notizen (nie an Bewerber, moovin oder KI) und Weitergabe an Kollegen mit Kommentar.
   - Bearbeitungssperre: Anzeige, wer das Ticket gerade offen hat; Warnung vor dem Senden, wenn inzwischen jemand geantwortet hat.
   - Zusammenführen zweier Tickets desselben Absenders; Verlauf bleibt vollständig.
-- **Abwesenheit:** Zeitraum + Vertretung (AM selbst, Admin für alle). Neue und offene Tickets/Aufgaben gehen an die Vertretung,
+- **Abwesenheit** (Reiter in Mein Bereich): Zeitraum + Vertretung (AM selbst, Admin für alle). Neue und offene Tickets/Aufgaben gehen an die Vertretung,
   ohne Vertretung in den Allgemeinen Eingang. Danach bleiben sie bei der Vertretung; Tickets aus dem Allgemeinen Eingang gehen zurück an den AM.
-- **Suche** über alle Tickets (Name, Mailadresse, Objekt, Ticket-Nr.) mit denselben Sichtrechten.
-- **Objekte & Zuordnung (Admin, über Team):** Schalter moovin-Anbindung, CRM-Abgleich (Stand, Knopf), AMs laut CRM mit „Freischalten“, Objektsuche.
+- **Suche** (Kopfzeile, gehört zu Alle Tickets) über alle Tickets (Name, Mailadresse, Objekt, Ticket-Nr.) mit denselben Sichtrechten.
+- **Einstellungen (Admin):** Reiter *Anbindungen* (Schalter moovin-Anbindung, Mail-Eingang Brevo, CRM-Abgleich mit Stand und Knopf), *Objekte & AMs* (AMs laut CRM mit „Freischalten“, Objektsuche), *Autonomie* (Modus je Anliegen, Trefferquote je Signal).
 - **Dashboard (Admin):** Tickets pro Tag/Woche, erste Antwortzeit (Median/90 %), Auto-Quote je Anliegen, offene/überfällige Tickets, offene Aufgaben je AM.
 - **Wissen:** FAQ (global) und Ergänzungen je Objekt; Objektdaten aus moovin read-only daneben.
-- **Autonomie (Admin):** je Intent Anzahl, Quote „unverändert übernommen“, Modus Entwurf/Auto, Schwelle.
-- **Simulieren:** Testmail einspielen (für Prototyp und Tests).
-- **Audit (Admin):** alle moovin-Aufrufe, KI-Aufrufe (Tokens), Aktionen, Logins.
+- **Einstellungen → Autonomie (Admin):** je Intent Anzahl, Quote „unverändert übernommen“, Modus Entwurf/Auto, Schwelle.
+- **Testphase (Admin im Menü):** Reiter *Testmail & Testbatterie* und *Testberichte*.
+- **Audit-Log (Admin):** alle moovin-Aufrufe, KI-Aufrufe (Tokens), Aktionen, Logins.
 - Deep-Link aus moovin: `/tickets?email=<adresse>` und `/tickets/<id>`.
 
 ### 4.7 Zuteilung & SLA
@@ -144,9 +147,9 @@ Anzahl Termin-Absagen (→ No-Show-Effekt), offene/überfällige Tickets.
 - Quelle: Modul „Abschlüsse“, Pipeline „Vermietung“: alle offenen Abschlüsse und abgeschlossene der letzten 60 Tage.
   Felder: `moovin_ID`, Straße, PLZ, Ort, „Zuständiger Account Manager“ (Auswahlliste mit Namen), Kunde, Phase.
 - Name → Mailadresse über die CRM-Benutzer (gleicher Nachname und passender Vorname, z. B. „Lillyan-Mia Gehlsen“ → „Lilly Gehlsen“);
-  mehrdeutig → keine Zuordnung. Nicht auflösbare Namen zeigt die Seite „Objekte“.
+  mehrdeutig → keine Zuordnung. Nicht auflösbare Namen zeigt Einstellungen → Anbindungen.
 - Abgleich täglich (Cron) und per Knopf (Admin). Zugang: Zoho Self Client mit den Scopes `ZohoCRM.coql.READ`,
-  `ZohoCRM.modules.deals.READ`, `ZohoCRM.users.READ`. Einrichten ohne Umweg über Vercel: Admin trägt unter **Objekte** Client ID,
+  `ZohoCRM.modules.deals.READ`, `ZohoCRM.users.READ`. Einrichten ohne Umweg über Vercel: Admin trägt unter **Einstellungen → Anbindungen** Client ID,
   Client Secret und den erzeugten Code ein („Zoho verbinden“); das System tauscht ihn gegen einen Lese-Token und speichert ihn
   serverseitig (`ticket.settings`, nie im Browser oder Audit-Log). Alternativ `ZOHO_*`-Umgebungsvariablen. Ins CRM wird nie geschrieben.
 - Tabelle `ticket.crm_objects`; Objekte, die nicht mehr geliefert werden, bleiben inaktiv erhalten.
@@ -154,7 +157,7 @@ Anzahl Termin-Absagen (→ No-Show-Effekt), offene/überfällige Tickets.
   bei ≈ 94 % der erkennbaren Adressen ist der AM eindeutig.
 
 ### 4.11 Livetest ohne moovin-API (Schalter „moovin-Anbindung“)
-- Admin schaltet unter **Team → Objekte & Zuordnung** um (Standard über `MOOVIN_API_MODE`, `an`/`aus`). Hinweisleiste für alle.
+- Admin schaltet unter **Einstellungen → Anbindungen** um (Standard über `MOOVIN_API_MODE`, `an`/`aus`). Hinweisleiste für alle.
 - **Aus:** keine Abfragen und keine Schreibaufrufe an moovin, keine Kopie in moovin. Zuordnung nur über das CRM (4.7).
 - Die KI arbeitet ohne Bewerberdaten: Sie schreibt nie, die Adresse sei unbekannt, nennt keine persönlichen Angaben (Stand, Termin,
   Treffpunkt) und setzt keine Platzhalter – sie formuliert neutral und versandfertig (z. B. Verweis auf Profil/Login), der AM prüft den
@@ -204,7 +207,7 @@ Bonität, Herkunft o. Ä.; unbekannte Werte verwirft der Server).
   „Warum oben?“ mit Beleg, Zähler/Filter „Chancen“, Karte „Ticket-Intelligenz“ im Ticket mit „Markierung passt nicht“.
 - SLA nach Stufe: Stufe 1 in 2, Stufe 2 in 4 Arbeitsstunden (Mo–Fr 8–18 Uhr); Frist im Text → fällig am Vortag 12 Uhr.
 - Stufe 1/2 entfällt, sobald das Ticket beantwortet oder geschlossen ist.
-- Autonomie-Seite: Trefferquote je Signal (60 Tage) aus „Markierung passt nicht“, Signale abschaltbar (`settings.signals_off`).
+- Einstellungen → Autonomie: Trefferquote je Signal (60 Tage) aus „Markierung passt nicht“, Signale abschaltbar (`settings.signals_off`).
 - Dashboard: offene Chancen je AM, Chancen älter als 2 h, Reaktionszeit Stufe 1, Anteil in ≤ 2 h, Chance → Zusage (Status `zusage` bei
   späterem Kontakt), offene Eskalationen.
 - Daten: Migration 010 (`tickets.priority`, `tickets.signals`, `chance_*`, `tasks.priority`, `signal_feedback`). Keine Änderung an der moovin-API.
@@ -229,7 +232,7 @@ Bonität, Herkunft o. Ä.; unbekannte Werte verwirft der Server).
 
 ## 7. Offene Punkte
 - Zoho verbinden (einmalig, ca. 3 Minuten): api-console.zoho.eu → Self Client → Code mit den Lese-Scopes aus 4.10 erzeugen →
-  unter **Team → Objekte & Zuordnung** eintragen. Rechenzentrum EU ist voreingestellt (`ZOHO_ACCOUNTS_URL`).
+  unter **Einstellungen → Anbindungen** eintragen. Rechenzentrum EU ist voreingestellt (`ZOHO_ACCOUNTS_URL`).
 - Google-OAuth-Client (Google Cloud, Workspace moovin.de) anlegen: `GOOGLE_CLIENT_ID`/`GOOGLE_CLIENT_SECRET` setzen.
   Bis dahin gilt übergangsweise das Prototyp-Passwort; mit Google-Zugangsdaten ist es automatisch abgeschaltet.
 - Brevo einrichten (Tarif klären): Empfangs-Subdomain (z. B. reply.moovin.de, MX auf Brevo), Weiterleitung mieter@ → Subdomain,

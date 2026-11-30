@@ -15,26 +15,32 @@ export default async function AppLayout({ children }: LayoutProps<"/">) {
       (select count(*) from ticket.tickets t where t.assignee_email is null and t.status not in ('beantwortet','geschlossen') and t.merged_into is null and ${testSql(showTests)}) as eingang,
       (select count(*) from ticket.agents where not active and approved_at is null) as pending,
       exists (select 1 from ticket.tickets where is_test) as has_tests`;
+  // Hauptmenü: „Arbeiten“ für alle, „Verwaltung“ nur für Admins (Seitenüberschrift = Menüname)
   const nav: NavItem[] = [
     { href: "/mein", label: "Mein Bereich" },
     { href: "/eingang", label: "Allgemeiner Eingang", count: Number(c.eingang) },
     { href: "/tickets", label: "Alle Tickets" },
     { href: "/wissen", label: "Wissen" },
-    { href: "/simulieren", label: "Testmail" },
-    ...(agent.role === "admin"
-      ? [{ href: "/dashboard", label: "Dashboard" }, { href: "/team", label: "Team", count: Number(c.pending) }, { href: "/autonomie", label: "Autonomie" }, { href: "/audit", label: "Audit" }]
-      : []),
   ];
+  const adminNav: NavItem[] = agent.role === "admin"
+    ? [
+        { href: "/dashboard", label: "Dashboard" },
+        { href: "/team", label: "Team", count: Number(c.pending) },
+        { href: "/einstellungen", label: "Einstellungen" },
+        { href: "/simulieren", label: "Testphase" },
+        { href: "/audit", label: "Audit-Log" },
+      ]
+    : [];
   return (
     <div className="flex-1 flex flex-col">
       <header className="bg-white border-b border-line">
-        <div className="mx-auto max-w-[90rem] px-6 h-14 flex items-center gap-5">
-          <Link href="/mein" className="flex items-center gap-3">
+        <div className="mx-auto max-w-[90rem] px-6 h-14 flex items-center gap-4">
+          <Link href="/mein" className="flex shrink-0 items-center gap-3">
             {/* eslint-disable-next-line @next/next/no-img-element */}
-            <img src="/moovin-logo.svg" alt="moovin" className="h-6" />
+            <img src="/moovin-logo.svg" alt="moovin" className="h-6 w-auto shrink-0" />
             <span className="hidden 2xl:inline text-sm font-semibold text-navy border-l border-line pl-3">Tickets</span>
           </Link>
-          <NavLinks items={nav} />
+          <NavLinks items={nav} adminItems={adminNav} />
           <div className="ml-auto flex items-center gap-3 text-sm">
             {c.has_tests && (
               <form action={toggleTestTicketsAction.bind(null, !showTests)}>
@@ -44,8 +50,8 @@ export default async function AppLayout({ children }: LayoutProps<"/">) {
                 </button>
               </form>
             )}
-            <form action="/suche"><input name="q" placeholder="Suche: Name, Mail, Objekt, T-Nr." className="input h-8 w-52 text-xs" /></form>
-            <span className="text-muted whitespace-nowrap">{agent.name}</span>
+            <form action="/suche"><input name="q" placeholder="Suchen …" title="Name, Mailadresse, Objekt oder Ticket-Nr." className="input h-8 w-28 2xl:w-48 text-xs" /></form>
+            <span className="hidden 2xl:inline text-muted whitespace-nowrap" title={agent.email}>{agent.name}</span>
             <form action={logoutAction}><button className="text-muted hover:text-pink text-xs">Abmelden</button></form>
           </div>
         </div>

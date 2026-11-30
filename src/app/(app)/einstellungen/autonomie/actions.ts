@@ -15,7 +15,7 @@ export async function updateIntent(form: FormData) {
   if (s.locked && mode === "auto") throw new Error("Dieses Anliegen bleibt immer menschlich");
   await sql`update ticket.intent_settings set mode = ${mode}, threshold = ${threshold}, updated_by = ${agent.email}, updated_at = now() where intent = ${intent}`;
   await audit(`am:${agent.email}`, "settings", { intent, mode, threshold });
-  revalidatePath("/autonomie");
+  revalidatePath("/einstellungen/autonomie");
 }
 
 /** Ticket-Intelligenz: Signal mit schlechter Trefferquote abschalten (bzw. wieder einschalten). */
@@ -27,5 +27,5 @@ export async function toggleSignal(form: FormData) {
   if (on) off.delete(signal); else off.add(signal);
   await setSetting("signals_off", [...off], agent.email);
   await audit(`am:${agent.email}`, "settings", { event: "signal_schalter", signal, value: on ? "an" : "aus" });
-  revalidatePath("/autonomie");
+  revalidatePath("/einstellungen/autonomie");
 }

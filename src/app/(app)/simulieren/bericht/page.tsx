@@ -33,8 +33,7 @@ export default async function Bericht(props: PageProps<"/simulieren/bericht">) {
     <div className="space-y-5" data-testid="testbericht">
       <div className="flex flex-wrap items-end justify-between gap-3">
         <div>
-          <Link href="/simulieren" className="text-xs text-muted hover:text-navy">← Testmail / Testbatterie</Link>
-          <h1 className="text-xl font-semibold text-navy mt-1">Testbericht{run ? ` · Lauf ${run}` : ""}</h1>
+          <h2 className="text-lg font-semibold text-navy">Testbericht{run ? ` · Lauf ${run}` : ""}</h2>
         </div>
         <form action="/simulieren/bericht" className="flex gap-2">
           <select name="run" defaultValue={run ?? ""} className="input w-72">
@@ -44,7 +43,7 @@ export default async function Bericht(props: PageProps<"/simulieren/bericht">) {
         </form>
       </div>
 
-      {!run && <div className="card p-8 text-center text-muted">Noch kein Lauf. Unter „Testmail“ die Testbatterie laden.</div>}
+      {!run && <div className="card p-8 text-center text-muted">Noch kein Lauf. Im Reiter „Testmail &amp; Testbatterie“ die Testbatterie laden.</div>}
 
       {run && (
         <>

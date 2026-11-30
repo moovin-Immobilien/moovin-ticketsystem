@@ -24,7 +24,7 @@ export default async function WissenPage(props: PageProps<"/wissen">) {
     <div className="grid lg:grid-cols-[1fr_400px] gap-5">
       <section className="space-y-3">
         <div className="flex items-center justify-between">
-          <h1 className="text-lg font-semibold text-navy">Wissensdatenbank</h1>
+          <h1 className="text-xl font-semibold text-navy">Wissen</h1>
           <form action="/wissen"><input name="q" defaultValue={q} placeholder="Suchen …" className="input w-56" /></form>
         </div>
         <p className="text-sm text-muted">Claude nutzt nur aktive Artikel. Objektdaten (Miete, Größe, Haustiere, Treffpunkt …) kommen live aus moovin – hier stehen nur Ergänzungen der AMs und die allgemeine FAQ.</p>

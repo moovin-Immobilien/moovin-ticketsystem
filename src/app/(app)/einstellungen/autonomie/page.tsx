@@ -34,7 +34,7 @@ export default async function AutonomiePage() {
   return (
     <div className="space-y-4">
       <div>
-        <h1 className="text-lg font-semibold text-navy">Autonomie je Anliegen</h1>
+        <h2 className="text-lg font-semibold text-navy">Autonomie je Anliegen</h2>
         <p className="text-sm text-muted max-w-3xl">Regel: Ein Anliegen wird auf „Auto“ geschaltet, wenn mindestens {Math.round(TARGET * 100)} % der Entwürfe unverändert rausgehen (bei mindestens {MIN_SAMPLE} Fällen in 60 Tagen). Auto-Versand passiert trotzdem nur, wenn die Konfidenz über der Schwelle liegt, der Absender in moovin bekannt ist, die KI keinen Menschen anfordert und – bei Aktionen – der Absender verifiziert ist.</p>
       </div>
       <div className="card overflow-hidden">

@@ -1,4 +1,5 @@
 import Link from "next/link";
+import { PageHeader } from "@/components/PageHeader";
 import { sql } from "@/lib/db";
 import { requireAgent, visibleSql, showTestTickets, testSql } from "@/lib/auth";
 import { StatusBadge, IntentBadge, fmtDateTime, TestBadge } from "@/components/ui";
@@ -20,6 +21,7 @@ export default async function Suche(props: PageProps<"/suche">) {
     : [];
   return (
     <div className="space-y-5">
+      <PageHeader title="Suche" parent={{ href: "/tickets", label: "Alle Tickets" }} />
       <form action="/suche" className="flex gap-2">
         <input name="q" defaultValue={q} autoFocus placeholder="Name, Mailadresse, Objekt oder Ticket-Nr. (z. B. T-12)" className="input h-11 flex-1" />
         <button className="btn-pink h-11">Suchen</button>

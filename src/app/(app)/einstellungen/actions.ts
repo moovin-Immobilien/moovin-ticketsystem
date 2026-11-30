@@ -17,8 +17,8 @@ export async function setMoovinModeAction(on: boolean) {
 export async function syncCrmAction() {
   const admin = await requireAdmin();
   await syncCrmObjects(`am:${admin.email}`);
-  revalidatePath("/objekte");
-  redirect("/objekte");
+  revalidatePath("/einstellungen");
+  redirect("/einstellungen");
 }
 
 /** Brevo: Inbound-Webhook für die Empfangs-Subdomain anlegen (nur per API möglich; Schlüssel und Token bleiben auf dem Server). */
@@ -26,8 +26,8 @@ export async function setupBrevoInboundAction() {
   const admin = await requireAdmin();
   let msg = "";
   try { msg = await setupBrevoInbound(`am:${admin.email}`); } catch (e) { msg = (e as Error).message; }
-  revalidatePath("/objekte");
-  redirect(`/objekte?mail=${encodeURIComponent(msg)}`);
+  revalidatePath("/einstellungen");
+  redirect(`/einstellungen?mail=${encodeURIComponent(msg)}`);
 }
 
 /** Zoho einmalig verbinden (Self Client: Client ID, Client Secret, Code mit Lese-Scopes) und gleich abgleichen. */
@@ -41,12 +41,12 @@ export async function connectZohoAction(form: FormData) {
   } catch (e) {
     msg = (e as Error).message;
   }
-  revalidatePath("/objekte");
-  redirect(`/objekte?zoho=${encodeURIComponent(msg)}`);
+  revalidatePath("/einstellungen");
+  redirect(`/einstellungen?zoho=${encodeURIComponent(msg)}`);
 }
 
 export async function disconnectZohoAction() {
   const admin = await requireAdmin();
   await disconnectZoho(`am:${admin.email}`);
-  revalidatePath("/objekte");
+  revalidatePath("/einstellungen");
 }
