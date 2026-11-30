@@ -15,7 +15,7 @@ Rückweg jederzeit: Weiterleitung von mieter@ an das Ticketsystem entfernen. Zoh
 | # | Schritt | Wer | Dauer | Kosten |
 |---|---|---|---|---|
 | 0.1 | **AVV mit Anthropic** abschließen und Zero-Data-Retention anfragen; Aufbewahrungsfrist (Vorschlag 6 Monate) mit Datenschutz abstimmen. Vorher keine echten Bewerbermails ins System. | Fabian / Datenschutz | – | – |
-| 0.2 | **Zoho verbinden**: api-console.zoho.eu → Self Client → *Generate Code*, Scopes `ZohoCRM.coql.READ,ZohoCRM.modules.deals.READ,ZohoCRM.users.READ`, Dauer 10 Min. → in der App unter **Team → Objekte & Zuordnung** Client ID, Client Secret und Code eintragen → *Verbinden*. Prüfen: ≈ 3.500 Objekte, Liste „AMs laut CRM“. | Fabian | 3 Min. | – |
+| 0.2 | **Zoho verbinden**: api-console.zoho.eu → Self Client → *Generate Code*, Scopes `ZohoCRM.coql.READ,ZohoCRM.modules.deals.READ,ZohoCRM.users.READ`, Dauer 10 Min. → in der App unter **Einstellungen → Anbindungen** Client ID, Client Secret und Code eintragen → *Verbinden*. Prüfen: ≈ 3.500 Objekte, Liste „AMs laut CRM“. | Fabian | 3 Min. | – |
 | 0.3 | **Google-Login**: Google Cloud Console (Projekt der Workspace-Organisation) → APIs & Dienste → OAuth-Zustimmungsbildschirm *Intern* → Anmeldedaten → OAuth-Client *Webanwendung*, Weiterleitungs-URI `https://moovin-ticketsystem.vercel.app/api/auth/google/callback`. Client ID und Secret in Vercel als `GOOGLE_CLIENT_ID` / `GOOGLE_CLIENT_SECRET` (sensitive, Production) eintragen, neu deployen. Danach ist das Prototyp-Passwort automatisch aus; `PROTOTYPE_PASSWORD` löschen. | IT (Workspace-Admin) + Fabian | 15 Min. | – |
 | 0.4 | **Vercel-Schutz**: Projekt → Settings → Deployment Protection → für *Production* ausschalten (Preview geschützt lassen). Sonst brauchen AMs ein Vercel-Konto und der Brevo-Webhook kommt nicht durch. Die App hat ihren eigenen Login. | Fabian | 2 Min. | – |
 | 0.5 | **Vercel-Tarif prüfen**: Für den geschäftlichen Betrieb ist ein Pro-Tarif nötig, falls das Team noch auf Hobby läuft. | Fabian | – | ggf. ja |
@@ -26,8 +26,8 @@ Rückweg jederzeit: Weiterleitung von mieter@ an das Ticketsystem entfernen. Zoh
 
 ## Phase 1 · Einstellungen in der App (ca. 30 Min.)
 
-1. **Team**: Pilot-AMs (1–2) unter *Objekte & Zuordnung → AMs laut CRM* mit **Freischalten** aktivieren; Teamleitung als Admin.
-2. **Objekte & Zuordnung**: Schalter **moovin-Anbindung: aus** (ist gesetzt). CRM-Abgleich läuft täglich, Knopf *Jetzt abgleichen* für sofort.
+1. **Team**: Pilot-AMs (1–2) unter *Einstellungen → Objekte & AMs* mit **Freischalten** aktivieren; Teamleitung als Admin.
+2. **Einstellungen → Anbindungen**: Schalter **moovin-Anbindung: aus** (ist gesetzt). CRM-Abgleich läuft täglich, Knopf *Jetzt abgleichen* für sofort.
 3. **Autonomie**: alle Anliegen auf **Entwurf** lassen (Standard). Keine Auto-Antworten im Pilot-Start.
 4. **Wissen**: FAQ kurz gegenlesen (Unterlagen, Ablauf, Datenschutz, Login, Suchagent); Objekt-Ergänzungen für Pilot-Objekte (Parken, Haustiere, Treffpunkt).
 5. Pilot-AMs: einmal mit Google anmelden, **Mein Bereich** ansehen, Abwesenheit/Vertretung eintragen.
@@ -39,12 +39,12 @@ Zuordnung und echtem Claude –, aber als **Testtickets**: Für Testtickets geht
 datenschutz@), es gibt keinen Auto-Versand und keine Schreibaufrufe an moovin. Zusätzlich gilt für alle Tickets: An reservierte Testdomains
 (example.com/.org/.net, *.test, *.invalid, *.local, *.example) wird nie versendet.
 
-1. **Testmail → Abschnitt „Testbatterie“** (nur Admin): Fälle auswählen (Standard: alle) → *Testbatterie laden*. Je Fall ein Aufruf
+1. **Testphase → Reiter „Testmail & Testbatterie“** (nur Admin): Fälle auswählen (Standard: alle) → *Testbatterie laden*. Je Fall ein Aufruf
    (ca. 5–40 s; der Browser ruft die Fälle nacheinander ab), Fortschritt und Fehler je Fall werden angezeigt; Folgemails laufen nach ihrem Vorgänger.
    Kosten je Lauf ≈ 44 Claude-Aufrufe, grob 2–4 $. **Die Seite während des Ladens nicht verlassen** – die Schleife läuft im Browser.
    Wurde ein Lauf trotzdem abgebrochen, zeigt die Seite ihn unter „Unvollständige Läufe“: *Fehlende Fälle nachladen* spielt nur die fehlenden
    Fälle ein, mit denselben Objekten (der Plan je Lauf liegt in `test_runs`); Folgemails hängen an ihrem bereits vorhandenen Vorgänger.
-2. **Testbericht** (`/simulieren/bericht?run=…`, Link nach dem Lauf): je Fall Soll gegen Ist – Anliegen, Stufe, Signale, Fall B/C/D,
+2. **Testbericht** (Testphase → Reiter „Testberichte“ bzw. Link nach dem Lauf): je Fall Soll gegen Ist – Anliegen, Stufe, Signale, Fall B/C/D,
    Zuordnung (Quelle, AM), Sprache, Auto, Aktion. Abweichungen rot, oben die Trefferquote für Anliegen und Stufe.
    „Prüfen“-Hinweise (z. B. „keine fremden Daten, kein Score“) im Entwurf von Hand ansehen.
 3. Testtickets tragen das Badge **TEST**, zählen in keiner Kennzahl und sind für AMs ausgeblendet (Schalter „TEST ein/aus“ oben rechts).
@@ -66,7 +66,7 @@ datenschutz@), es gibt keinen Auto-Versand und keine Schreibaufrufe an moovin. Z
 1. **Google Workspace** (Admin-Konsole → Gmail → Routing): Für mieter@moovin.de eine Regel *zusätzlicher Empfänger* `mieter@reply.moovin.de`. Zoho Desk bekommt weiter alles.
 2. AMs **antworten weiter in Zoho Desk**. Im Ticketsystem nur prüfen: Stimmen Zuordnung, Entwurf, Markierung („Warum oben?“)?
    Dort **nicht senden**, sondern *Ohne Antwort schließen*. Falsche Markierung → *Markierung passt nicht*.
-3. Täglich 10 Min. (Fabian): Allgemeiner Eingang (warum ohne AM?), Dashboard, Autonomie-Seite (Trefferquote je Signal).
+3. Täglich 10 Min. (Fabian): Allgemeiner Eingang (warum ohne AM?), Dashboard, Einstellungen → Autonomie (Trefferquote je Signal).
 4. **Go/No-Go am Ende der Woche**:
    - ≥ 80 % der Pilot-Tickets dem richtigen AM zugeordnet
    - Entwürfe überwiegend brauchbar (AM-Einschätzung)
@@ -78,12 +78,12 @@ datenschutz@), es gibt keinen Auto-Versand und keine Schreibaufrufe an moovin. Z
 1. Pilot-AMs **antworten im Ticketsystem** (Freigeben & senden). Tickets ihrer Objekte in Zoho Desk ohne Antwort schließen.
 2. Tickets anderer AMs landen im Allgemeinen Eingang („gehört laut CRM zu … – noch nicht freigeschaltet“) und werden weiter in Zoho Desk bearbeitet; im Ticketsystem täglich gesammelt schließen.
 3. Reihenfolge für AMs: **Chancen** zuerst (grün), dann zeitkritisch (orange), dann Überfällige. Aufgaben in *Offene Aufgaben* in moovin erledigen und abhaken.
-4. Nach ≥ 20 Fällen je Anliegen mit ≥ 90 % unverändert: auf der Autonomie-Seite auf **Auto** stellen (ohne moovin-API zunächst nur allgemeine Anliegen: Wohnungssuche, Datenschutz, Login).
+4. Nach ≥ 20 Fällen je Anliegen mit ≥ 90 % unverändert: unter Einstellungen → Autonomie auf **Auto** stellen (ohne moovin-API zunächst nur allgemeine Anliegen: Wohnungssuche, Datenschutz, Login).
 5. Kennzahlen wöchentlich: erste Antwortzeit, Reaktion Stufe 1 (Ziel ≤ 2 h), Auto-Quote, offene Aufgaben.
 
 ## Phase 4 · Rollout auf alle AMs und Abschalten von Zoho Desk
 
-1. Alle AMs freischalten (Objekte & Zuordnung → *Freischalten*), kurze Einweisung (15 Min., Mein Bereich + Chancen + Aufgaben).
+1. Alle AMs freischalten (Einstellungen → Objekte & AMs → *Freischalten*), kurze Einweisung (15 Min., Mein Bereich + Chancen + Aufgaben).
 2. Weiterleitung umstellen: mieter@moovin.de geht **nur noch** an `mieter@reply.moovin.de` (Zoho Desk raus).
 3. Zoho Desk 2 Wochen lesend behalten, offene Altfälle dort abarbeiten, dann abschalten.
 
@@ -91,7 +91,7 @@ datenschutz@), es gibt keinen Auto-Versand und keine Schreibaufrufe an moovin. Z
 
 1. Guido setzt `docs/moovin-api.openapi.yaml` um; `npm run api:check` gegen seine URL muss 27/27 bestehen.
 2. In Vercel: `MOOVIN_API_URL`, `MOOVIN_API_KEY_ID`, `MOOVIN_API_SECRET` (neu, rotiert) setzen, neu deployen.
-3. Unter **Objekte & Zuordnung** moovin-Anbindung **einschalten**. Ab dann: Bewerberdaten live, Aktionen direkt in moovin, Antwort an die in moovin hinterlegte Adresse.
+3. Unter **Einstellungen → Anbindungen** moovin-Anbindung **einschalten**. Ab dann: Bewerberdaten live, Aktionen direkt in moovin, Antwort an die in moovin hinterlegte Adresse.
 4. Attrappe und Schema `mock_moovin` entfernen; Anthropic-Schlüssel nach der Testphase rotieren.
 
 ---
