@@ -836,12 +836,32 @@ async function main() {
       const txt = await admin.locator('[data-testid="dashboard"]').innerText();
       for (const s of ["Tickets pro Tag", "Tickets pro Woche", "Erste Antwort", "Auto-Quote je Anliegen", "Überfällig", "Offene Aufgaben je AM"]) assert(txt.includes(s), `fehlt: ${s}`);
     });
+    await check("Menü: Arbeiten/Verwaltung, Überschrift = Menüname, aktiver Punkt auch auf Unterseiten, alte Adressen leiten um", async () => {
+      const nav = async (p: Page) => (await p.locator('[data-testid="main-nav"]').innerText()).replace(/\s+/g, " ");
+      const active = async (p: Page) => (await p.locator('[data-testid="main-nav"] [aria-current="page"]').innerText()).replace(/\d+$/, "").trim();
+      const h1 = async (p: Page) => (await p.locator("main h1").first().innerText()).trim();
+      await lena.goto(`${BASE}/mein`);
+      const lnav = await nav(lena);
+      assert(lnav.includes("Mein Bereich") && lnav.includes("Alle Tickets") && lnav.includes("Wissen"), lnav);
+      assert(await lena.locator('[data-testid="admin-nav"]').count() === 0 && !/Testphase|Einstellungen|Testmail/.test(lnav), `AM sieht Verwaltung: ${lnav}`);
+      for (const [path, menu, title] of [["/mein", "Mein Bereich", "Mein Bereich"], ["/abwesenheit", "Mein Bereich", "Mein Bereich"], ["/eingang", "Allgemeiner Eingang", "Allgemeiner Eingang"],
+        ["/tickets", "Alle Tickets", "Alle Tickets"], ["/suche?q=x", "Alle Tickets", "Suche"], [`/tickets/${annaId}`, "Alle Tickets", ""], ["/wissen", "Wissen", "Wissen"],
+        ["/dashboard", "Dashboard", "Dashboard"], ["/team", "Team", "Team"], ["/einstellungen", "Einstellungen", "Einstellungen"], ["/einstellungen/autonomie", "Einstellungen", "Einstellungen"],
+        ["/simulieren", "Testphase", "Testphase"], ["/simulieren/bericht", "Testphase", "Testphase"], ["/audit", "Audit-Log", "Audit-Log"]] as const) {
+        await admin.goto(`${BASE}${path}`);
+        assert(await active(admin) === menu, `${path}: aktiv „${await active(admin)}“ statt „${menu}“`);
+        if (title) assert(await h1(admin) === title, `${path}: Überschrift „${await h1(admin)}“ statt „${title}“`);
+      }
+      await admin.goto(`${BASE}/abwesenheit`);
+      assert(await admin.locator('[data-testid="tab-abwesenheit"][aria-selected="true"]').count() === 1, "Reiter Abwesenheit nicht aktiv");
+      await admin.goto(`${BASE}/autonomie`); await admin.waitForURL(`${BASE}/einstellungen/autonomie`);
+      await admin.goto(`${BASE}/tickets?view=pool`); await admin.waitForURL(`${BASE}/eingang`);
+    });
 
     console.log("\n13 CRM-Zuordnung und Livetest ohne moovin-API");
     await check("Zoho verbinden in der App: falscher Code → Hinweis, richtiger Code → Lese-Token serverseitig, Abgleich", async () => {
-      await admin.goto(`${BASE}/team`);
-      await admin.click('[data-testid="link-objekte"]');
-      await admin.waitForURL(`${BASE}/objekte`);
+      await admin.goto(`${BASE}/objekte`); // alte Adresse → Einstellungen › Anbindungen
+      await admin.waitForURL(`${BASE}/einstellungen`);
       const form = admin.locator('[data-testid="zoho-connect"]');
       await form.locator('input[name="client_id"]').fill("e2e-zoho");
       await form.locator('input[name="client_secret"]').fill("e2e-zoho-secret");
@@ -877,7 +897,11 @@ async function main() {
       assert((await sql`select 1 from ticket.crm_objects where object_id = 'CRM-9004' and match_key is null`).length, "Stellplatz ohne Nr.");
       await admin.reload();
       assert((await admin.locator('[data-testid="crm-count"]').innerText()) === "6", "Zähler");
+      await admin.click('[data-testid="tab-objekte"]');
+      await admin.waitForURL(`${BASE}/einstellungen/objekte`);
       assert((await admin.locator('[data-testid="crm-ams"]').innerText()).includes("Ole Wenner"), "AM-Liste");
+      await admin.click('[data-testid="tab-anbindungen"]');
+      await admin.waitForURL(`${BASE}/einstellungen`);
     });
     await check("moovin-Anbindung ausschalten → Hinweis für alle, Audit", async () => {
       await admin.click('button:has-text("moovin-Anbindung ausschalten")');
@@ -982,7 +1006,7 @@ async function main() {
       if (vk.length) assert(vk[0].status === "offen" && vk[0].priority === 1 && /Abschluss-Chance/.test(vk[0].text), JSON.stringify(vk[0]));
     });
     await check("moovin-Anbindung wieder einschalten", async () => {
-      await admin.goto(`${BASE}/objekte`);
+      await admin.goto(`${BASE}/einstellungen`);
       await admin.click('button:has-text("moovin-Anbindung einschalten")');
       await until(async () => (await sql`select value from ticket.settings where key = 'moovin_api'`)[0]?.value === "an");
       await lena.goto(`${BASE}/mein`);
@@ -1067,7 +1091,7 @@ async function main() {
       await f.locator("button").click();
       await until(async () => (await sql`select priority from ticket.tickets where id = ${chanceId}`)[0].priority !== 1);
       assert((await sql`select 1 from ticket.signal_feedback where ticket_id = ${chanceId} and signal = 'zusage_nach_besichtigung'`).length, "keine Rückmeldung");
-      await admin.goto(`${BASE}/autonomie`);
+      await admin.goto(`${BASE}/einstellungen/autonomie`);
       const row = await admin.locator('[data-testid="signal-zusage_nach_besichtigung"]').innerText();
       assert(/\b1\b/.test(row) && row.includes("0 %"), row);
       assert((await sql`select 1 from ticket.audit_log where ticket_id = ${chanceId} and detail->>'event' = 'markierung_passt_nicht'`).length, "Audit fehlt");
