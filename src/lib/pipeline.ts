@@ -7,6 +7,7 @@ import { MoovinClient } from "./moovin/client";
 import type { ApplicantContext } from "./moovin/types";
 import { isSenderVerified } from "./inbound/dkim";
 import { stripQuoted, type InboundMail } from "./inbound/parse";
+import { unwrapForward } from "./inbound/forward";
 import { dueDate, addWorkingHours, dueBeforeDeadline } from "./sla";
 import { searchKnowledge } from "./knowledge";
 import { runClaudeAgent } from "./ai/claude";
@@ -63,6 +64,11 @@ export async function processInbound(mail: InboundMail, actor = "webhook", warni
     const dup = await sql`select ticket_id from ticket.messages where mail_message_id = ${mail.messageId} and direction = 'in'`;
     if (dup.length) return { ticketId: Number(dup[0].ticket_id), duplicate: true };
   }
+
+  // Weiterleitung eines Kollegen (WG:/Fwd:): die Original-Mail des Interessenten wird zum Ticket, die Antwort geht an ihn.
+  // Der Absender gilt als unverifiziert (die DKIM-Prüfung bezieht sich auf den Kollegen, nicht auf den Interessenten).
+  const fwd = unwrapForward(mail);
+  if (fwd) mail = { ...mail, fromEmail: fwd.fromEmail, fromName: fwd.fromName, subject: fwd.subject, text: fwd.text, authResults: null };
 
   const verification = isSenderVerified(mail.authResults, mail.fromEmail, trustedAuthServ());
   const now = new Date();
@@ -124,7 +130,8 @@ export async function processInbound(mail: InboundMail, actor = "webhook", warni
     await sql`insert into ticket.attachments (message_id, filename, content_type, size_bytes, content)
               values (${msg.id}, ${a.filename}, ${a.contentType}, ${a.size}, ${Buffer.from(a.contentBase64, "base64")})`;
   }
-  await audit(actor, "mail_in", { from: mail.fromEmail, attachments: mail.attachments.length, verified: verification.verified, detail: verification.detail, ...(isTest ? { test: true, run: testRun } : {}) }, ticketId);
+  await audit(actor, "mail_in", { from: mail.fromEmail, attachments: mail.attachments.length, verified: verification.verified, detail: verification.detail, ...(fwd ? { forwarded_by: fwd.forwardedBy } : {}), ...(isTest ? { test: true, run: testRun } : {}) }, ticketId);
+  if (fwd) await addNote(ticketId, fwd.forwardedBy, `Weitergeleitet von ${fwd.forwardedBy} – die Antwort geht an ${fwd.fromEmail}.${fwd.note ? `\n\n${fwd.note.slice(0, 1500)}` : ""}`, "system");
 
   await analyzeTicket(ticketId, "system", warnings);
   return { ticketId, duplicate: false };
@@ -147,7 +154,12 @@ export async function analyzeTicket(ticketId: number, actor = "system", warnings
               needs_human = false, needs_human_reason = null, status = 'entwurf', priority = ${ev.priority}, signals = ${sql.json(ev.signals as never)},
               updated_at = now() where id = ${ticketId}`;
     await audit("system", "ticket", { event: "system_absender_uebersprungen" }, ticketId);
-    if (msgs.filter((m) => m.direction === "in").length === 1) await autoClose(ticketId, "Systemmail (Bounce/Benachrichtigung)");
+    if (notice) { if (msgs.filter((m) => m.direction === "in").length === 1) await autoClose(ticketId, "Systemmail (Bounce/Benachrichtigung)"); }
+    else {
+      // Interne Mail ohne weitergeleitete Interessenten-Mail: nicht schließen, sondern im Allgemeinen Eingang zuordnen oder schließen lassen
+      await sql`update ticket.tickets set needs_human = true, needs_human_reason = 'Interne Mail (moovin.de) ohne weitergeleitete Interessenten-Mail – bitte zuordnen oder ohne Antwort schließen',
+                routing_note = coalesce(routing_note, 'Interne Absenderadresse – keine KI-Verarbeitung'), updated_at = now() where id = ${ticketId}`;
+    }
     return;
   }
 
