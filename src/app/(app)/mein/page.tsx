@@ -6,65 +6,22 @@ import { INTENT_LABEL, INTENTS, type Intent } from "@/lib/intents";
 import { StatusBadge, IntentBadge, fmtDateTime, fmtLong, TestBadge, TaskText } from "@/components/ui";
 import { taskDoneAction, reviewedAction, closeAction, reopenAction } from "../tickets/[id]/actions";
 import { markClass, WhyLine } from "@/components/signals";
+import { MeinHeader, MEIN_TABS, doneByMe, DONE_DAYS, type MeinTab } from "./MeinHeader";
 import type { Signal } from "@/lib/signals";
-
-const TABS = [
-  { key: "todo", label: "Zu erledigen" },
-  { key: "aufgaben", label: "Offene Aufgaben" },
-  { key: "wartet", label: "Wartet auf Bewerber" },
-  { key: "auto", label: "Automatisch erledigt" },
-  { key: "erledigt", label: "Erledigt" },
-] as const;
-type Tab = (typeof TABS)[number]["key"];
 
 export default async function MeinBereich(props: PageProps<"/mein">) {
   const agent = await requireAgent();
   await maybeHousekeeping();
   const sp = await props.searchParams;
-  const tab = (TABS.some((t) => t.key === sp.tab) || sp.tab === "chancen" ? sp.tab : "todo") as Tab | "chancen";
+  const tab = (MEIN_TABS.includes(sp.tab as MeinTab) ? sp.tab : "todo") as MeinTab;
   const intentFilter = typeof sp.anliegen === "string" && INTENTS.includes(sp.anliegen as Intent) ? sp.anliegen : "";
   const me = agent.email;
   // Testtickets: für AMs standardmäßig ausgeblendet (Schalter „TEST ein/aus“), Admins sehen sie
   const tests = testSql(await showTestTickets(agent));
 
-  const [c] = await sql`
-    select
-      (select count(*) from ticket.tickets t where t.assignee_email = ${me} and t.status in ('neu','in_bearbeitung','entwurf') and ${tests}) as todo,
-      (select count(*) from ticket.tasks k join ticket.tickets t on t.id = k.ticket_id where k.assignee_email = ${me} and k.status = 'offen' and ${tests}) as aufgaben,
-      (select count(*) from ticket.tickets t where t.assignee_email = ${me} and t.status = 'wartet' and ${tests}) as wartet,
-      (select count(*) from ticket.tickets t where t.assignee_email = ${me} and t.auto_handled and t.reviewed_at is null and t.merged_into is null and ${tests}) as auto_unread,
-      (select count(*) from ticket.tickets t where ${doneByMe(me)} and ${tests}) as erledigt,
-      (select count(*) from ticket.tickets t where t.assignee_email = ${me} and t.status in ('neu','in_bearbeitung','entwurf') and t.priority = 1 and ${tests})
-        + (select count(*) from ticket.tasks k join ticket.tickets t on t.id = k.ticket_id where k.assignee_email = ${me} and k.status = 'offen' and k.priority = 1 and ${tests}) as chancen`;
-
   return (
     <div className="space-y-5">
-      <div className="flex items-end justify-between">
-        <div>
-          <h1 className="text-xl font-semibold text-navy">Mein Bereich</h1>
-          <p className="text-sm text-muted">{agent.name}</p>
-        </div>
-        <div className="flex items-center gap-2">
-          <Link href="/mein?tab=chancen" data-testid="chancen" aria-selected={tab === "chancen"}
-            className={`px-3 py-1.5 rounded-lg text-sm border flex items-center gap-2 ${tab === "chancen" ? "bg-emerald-600 text-white border-emerald-600" : "bg-emerald-50 border-emerald-200 text-emerald-800 hover:bg-emerald-100"}`}>
-            ▲ Chancen <span className="rounded-full px-1.5 text-xs tabular-nums bg-white/60" data-testid="count-chancen">{String(c.chancen)}</span>
-          </Link>
-          <Link href="/abwesenheit" className="btn-ghost">Abwesenheit eintragen</Link>
-        </div>
-      </div>
-
-      <div className="flex gap-2 flex-wrap" role="tablist">
-        {TABS.map((t) => {
-          const n = t.key === "auto" ? c.auto_unread : c[t.key];
-          return (
-            <Link key={t.key} href={`/mein?tab=${t.key}`} role="tab" aria-selected={tab === t.key} data-testid={`tab-${t.key}`}
-              className={`px-3 py-1.5 rounded-lg text-sm border flex items-center gap-2 ${tab === t.key ? "bg-navy text-white border-navy" : "bg-white border-line text-muted hover:text-navy"}`}>
-              {t.label}
-              <span className={`rounded-full px-1.5 text-xs tabular-nums ${tab === t.key ? "bg-white/20" : "bg-canvas"}`} data-testid={`count-${t.key}`}>{String(n)}</span>
-            </Link>
-          );
-        })}
-      </div>
+      <MeinHeader agent={agent} active={tab} />
 
       {tab === "chancen" && <Chancen me={me} tests={tests} />}
       {tab === "todo" && <Todo me={me} tests={tests} />}
@@ -78,11 +35,6 @@ export default async function MeinBereich(props: PageProps<"/mein">) {
 
 type Frag = ReturnType<typeof testSql>;
 
-// „Erledigt“: von mir beantwortete oder geschlossene Tickets der letzten 30 Tage (nicht automatisch beantwortete – die stehen unter „Automatisch erledigt“)
-const DONE_DAYS = 30;
-const doneByMe = (me: string) => sql`t.status in ('beantwortet','geschlossen') and t.merged_into is null and not t.auto_handled
-  and (t.assignee_email = ${me} or exists (select 1 from ticket.messages m where m.ticket_id = t.id and m.direction = 'out' and m.sent_by = ${"am:" + me}))
-  and greatest(t.updated_at, coalesce(t.closed_at, t.updated_at)) > now() - make_interval(days => ${DONE_DAYS})`;
 
 async function Erledigt({ me, tests }: { me: string; tests: Frag }) {
   const rows = await sql`select t.*, (select max(m.created_at) from ticket.messages m where m.ticket_id = t.id and m.direction = 'out') as last_out
