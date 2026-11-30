@@ -55,8 +55,8 @@ export default async function TicketPage(props: PageProps<"/tickets/[id]">) {
     <div className="space-y-5">
       <div className="flex items-start justify-between gap-4">
         <div>
-          <Link href="/tickets" className="text-xs text-muted hover:text-navy">← Tickets</Link>
-          <h1 className="text-xl font-semibold text-navy mt-1">T-{t.id} · {t.subject || "(ohne Betreff)"}</h1>
+          <Link href="/tickets" className="text-xs text-muted hover:text-navy">Alle Tickets ›</Link>
+          <h1 className="text-xl font-semibold text-navy">T-{t.id} · {t.subject || "(ohne Betreff)"}</h1>
           <div className="flex flex-wrap items-center gap-2 mt-2 text-sm">
             <TestBadge isTest={t.is_test} />
             {t.is_test && t.test_run && agent.role === "admin" && <Link href={`/simulieren/bericht?run=${t.test_run}`} className="text-xs underline text-violet-800">Lauf {t.test_run}</Link>}
