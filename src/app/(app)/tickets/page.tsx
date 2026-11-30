@@ -1,4 +1,7 @@
 import Link from "next/link";
+import { redirect } from "next/navigation";
+import { PageHeader } from "@/components/PageHeader";
+import { SubTabs } from "@/components/SubTabs";
 import { sql } from "@/lib/db";
 import { requireAgent, visibleSql, showTestTickets, testSql } from "@/lib/auth";
 import { moovinEnabled } from "@/lib/settings";
@@ -7,7 +10,6 @@ import { StatusBadge, IntentBadge, ConfidenceBar, fmtDateTime, TestBadge } from 
 const VIEWS = [
   { key: "offen", label: "Offen" },
   { key: "meine", label: "Meine" },
-  { key: "pool", label: "Allgemeiner Eingang" },
   { key: "wartet", label: "Wartet auf Bewerber" },
   { key: "ueberfaellig", label: "Überfällig" },
   { key: "erledigt", label: "Erledigt" },
@@ -17,7 +19,9 @@ export default async function TicketsPage(props: PageProps<"/tickets">) {
   const agent = await requireAgent();
   const moovinOn = await moovinEnabled();
   const sp = await props.searchParams;
-  const view = (typeof sp.view === "string" ? sp.view : "offen") as (typeof VIEWS)[number]["key"];
+  // „Allgemeiner Eingang“ hat einen eigenen Menüpunkt – alte Links auf die Ansicht dorthin
+  if (sp.view === "pool") redirect("/eingang");
+  const view = (VIEWS.some((v) => v.key === sp.view) ? sp.view : "offen") as (typeof VIEWS)[number]["key"];
   const email = typeof sp.email === "string" ? sp.email.toLowerCase().trim() : "";
   const open = sql`t.status not in ('beantwortet','geschlossen','wartet') and t.merged_into is null`;
 
@@ -26,7 +30,6 @@ export default async function TicketsPage(props: PageProps<"/tickets">) {
   const tests = testSql(await showTestTickets(agent));
   const filter =
     view === "meine" ? sql`t.assignee_email = ${agent.email} and ${open}` :
-    view === "pool" ? sql`t.assignee_email is null and ${open}` :
     view === "ueberfaellig" ? sql`t.due_at < now() and ${open}` :
     view === "wartet" ? sql`t.status = 'wartet'` :
     view === "erledigt" ? sql`t.status in ('beantwortet','geschlossen')` : open;
@@ -51,6 +54,7 @@ export default async function TicketsPage(props: PageProps<"/tickets">) {
 
   return (
     <div className="space-y-5">
+      <PageHeader title="Alle Tickets" sub={agent.role === "admin" ? "Alle Tickets aller AMs – Ansicht wählen oder nach Mailadresse filtern." : "Eigene Tickets, Allgemeiner Eingang und überfällige Tickets aller AMs."} />
       <div className="grid grid-cols-2 md:grid-cols-4 gap-3">
         <Kpi label="Offen" value={counts.offen} />
         <Kpi label="Überfällig" value={counts.ueberfaellig} warn={Number(counts.ueberfaellig) > 0} />
@@ -58,12 +62,11 @@ export default async function TicketsPage(props: PageProps<"/tickets">) {
         <Kpi label="Median erste Antwort" value={counts.median_min === null ? "–" : `${Math.round(Number(counts.median_min))} min`} />
       </div>
 
-      <div className="flex items-center gap-2 flex-wrap">
-        {VIEWS.map((v) => (
-          <Link key={v.key} href={`/tickets?view=${v.key}${email ? `&email=${encodeURIComponent(email)}` : ""}`}
-            className={`px-3 py-1.5 rounded-lg text-sm border ${view === v.key ? "bg-navy text-white border-navy" : "bg-white border-line text-muted hover:text-navy"}`}>{v.label}</Link>
-        ))}
-        <form className="ml-auto flex gap-2" action="/tickets">
+      <div className="flex flex-wrap items-end gap-3">
+        <div className="flex-1 min-w-0">
+          <SubTabs items={VIEWS.map((v) => ({ href: `/tickets?view=${v.key}${email ? `&email=${encodeURIComponent(email)}` : ""}`, label: v.label, active: view === v.key, testId: `view-${v.key}` }))} />
+        </div>
+        <form className="flex gap-2" action="/tickets">
           <input type="hidden" name="view" value={view} />
           <input name="email" defaultValue={email} placeholder="Nach Mailadresse filtern" className="input w-64" />
           {email && <Link href={`/tickets?view=${view}`} className="btn-ghost">×</Link>}
@@ -86,7 +89,7 @@ export default async function TicketsPage(props: PageProps<"/tickets">) {
           </thead>
           <tbody>
             {rows.length === 0 && (
-              <tr><td colSpan={8} className="px-4 py-10 text-center text-muted">Keine Tickets. Unter „Testmail“ kannst du eine Mail einspielen.</td></tr>
+              <tr><td colSpan={8} className="px-4 py-10 text-center text-muted">Keine Tickets in dieser Ansicht.</td></tr>
             )}
             {rows.map((t) => {
               const overdue = t.due_at && new Date(t.due_at) < new Date() && !["beantwortet", "geschlossen"].includes(t.status);

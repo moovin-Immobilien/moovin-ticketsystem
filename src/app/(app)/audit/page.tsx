@@ -8,7 +8,7 @@ export default async function AuditPage() {
   const rows = await sql`select * from ticket.audit_log order by at desc limit 300`;
   return (
     <div className="space-y-3">
-      <h1 className="text-lg font-semibold text-navy">Audit-Log</h1>
+      <h1 className="text-xl font-semibold text-navy">Audit-Log</h1>
       <p className="text-sm text-muted">Unveränderlich (insert-only). Jeder Aufruf der moovin-API, jeder KI-Aufruf, jede Aktion, jeder Login.</p>
       <div className="card overflow-hidden">
         <table className="w-full text-xs">
