@@ -282,6 +282,15 @@ async function testbatterie(admin: Page, lena: Page) {
     const locks = await sql`select detail from ticket.audit_log where ticket_id in (${t.id}, ${d.id}) and kind = 'mail_out'`;
     assert(locks.length === 2 && locks.every((l) => l.detail.mode === "test_gesperrt"), JSON.stringify(locks.map((l) => l.detail)));
     assert(locks.some((l) => Array.isArray(l.detail.cc) && l.detail.cc.includes("datenschutz@moovin.de")), "CC an den Datenschutz fehlt im Audit");
+    // Beschwerde: die Beschwerdestelle liest per CC mit (Paket 4, T-209); Entwurf nennt sie
+    const b = await testTicketViaForm(admin, { from: "daniel.roth@example.org", name: "Daniel Roth", subject: "Beschwerde", body: "Die Besichtigung war eine Zumutung, über 40 Leute gleichzeitig. Ich möchte mich beschweren." });
+    assert(b.intent === "beschwerde", `Anliegen ${b.intent}`);
+    const [bd] = await sql`select body_text from ticket.drafts where ticket_id = ${b.id} order by id desc limit 1`;
+    assert(/beschwerde@moovin\.de/.test(bd.body_text), bd.body_text);
+    await sendFromUi(admin, Number(b.id), { awaitReply: false });
+    const [bOut] = await sql`select cc_email, delivery_status from ticket.messages where ticket_id = ${b.id} and direction = 'out'`;
+    assert(bOut.cc_email === "beschwerde@moovin.de" && bOut.delivery_status === "simuliert", JSON.stringify(bOut));
+    assert(brevo.sent.length === sentBefore, "Brevo bei Beschwerde aufgerufen");
     assert((await moovinWrites()) === writesBefore, "Schreibaufruf an moovin");
   });
 
