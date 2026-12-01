@@ -1,7 +1,8 @@
 import Link from "next/link";
 import { notFound } from "next/navigation";
 import { sql } from "@/lib/db";
-import { requireAgent, canSeeTicket } from "@/lib/auth";
+import { requireAgent, canSeeTicket, logForeignView, showTestTickets } from "@/lib/auth";
+import { ticketNeighbors } from "@/lib/queue";
 import { MoovinClient } from "@/lib/moovin/client";
 import type { ApplicantContext } from "@/lib/moovin/types";
 import { StatusBadge, IntentBadge, ConfidenceBar, fmtLong, VerifiedBadge, TestBadge, TaskText } from "@/components/ui";
@@ -22,6 +23,9 @@ export default async function TicketPage(props: PageProps<"/tickets/[id]">) {
   if (!Number.isInteger(ticketId)) notFound();
   const [t] = await sql`select t.*, a.name as assignee_name from ticket.tickets t left join ticket.agents a on a.email = t.assignee_email where t.id = ${ticketId}`;
   if (!t || !(await canSeeTicket(agent, t as never))) notFound();
+  await logForeignView(agent, ticketId, t.assignee_email);
+  // Vorheriges/Nächstes Ticket in der Liste, zu der das Ticket gehört (Zu erledigen des AM bzw. Allgemeiner Eingang)
+  const nav = await ticketNeighbors({ id: ticketId, assignee_email: t.assignee_email, assignee_name: t.assignee_name }, await showTestTickets(agent));
 
   const messages = await sql`select * from ticket.messages where ticket_id = ${ticketId} order by created_at asc`;
   const atts = (await sql<{ id: string; message_id: string; filename: string; content_type: string; size_bytes: number; forwarded_at: Date | null; head: Buffer | null }[]>`select id, message_id, filename, content_type, size_bytes, forwarded_at, substring(content from 1 for 16) as head
@@ -55,7 +59,13 @@ export default async function TicketPage(props: PageProps<"/tickets/[id]">) {
     <div className="space-y-5">
       <div className="flex items-start justify-between gap-4">
         <div>
-          <Link href="/tickets" className="text-xs text-muted hover:text-navy">Alle Tickets ›</Link>
+          <div className="flex flex-wrap items-center gap-3 text-xs text-muted" data-testid="ticket-nav">
+            <Link href="/tickets" className="hover:text-navy">Alle Tickets ›</Link>
+            <span className="h-3 w-px bg-line" aria-hidden />
+            <NavStep id={nav.prev} label="‹ Vorheriges" testId="ticket-prev" />
+            <span data-testid="ticket-pos">{nav.label}{nav.pos ? ` · ${nav.pos} von ${nav.total}` : ` · ${nav.total} offen`}</span>
+            <NavStep id={nav.next} label={nav.pos ? "Nächstes ›" : "Nächstes offenes ›"} testId="ticket-next" />
+          </div>
           <h1 className="text-xl font-semibold text-navy">T-{t.id} · {t.subject || "(ohne Betreff)"}</h1>
           <div className="flex flex-wrap items-center gap-2 mt-2 text-sm">
             <TestBadge isTest={t.is_test} />
@@ -306,4 +316,10 @@ export default async function TicketPage(props: PageProps<"/tickets/[id]">) {
       </div>
     </div>
   );
+}
+
+function NavStep({ id, label, testId }: { id: number | null; label: string; testId: string }) {
+  return id
+    ? <Link href={`/tickets/${id}`} className="rounded-md border border-line bg-white px-2 py-0.5 text-navy hover:bg-canvas" data-testid={testId}>{label}</Link>
+    : <span className="rounded-md border border-line px-2 py-0.5 opacity-40" aria-disabled data-testid={testId}>{label}</span>;
 }

@@ -77,7 +77,7 @@ Messgröße für die Freischaltung: Anteil Entwürfe, die ein AM mit ≥ 97 % Wo
    Platzhalter: Fehlt eine Information, formuliert die KI so, dass der Satz ohne sie richtig ist, und behauptet nie, etwas sei in moovin
    vermerkt oder erledigt, wenn keine Aktion das wirklich tut. Abläufe, die je Objekt abweichen (Vertragsweg, Kaution, Übergabe), nur allgemein.
 7. Login nur über Google Workspace (hd=moovin.de, PKCE, Nonce, nur openid/email/profile); neue Adressen erst nach Freischaltung.
-8. Rollen im UI (AM sieht eigene/Allgemeiner Eingang/Überfällige), Audit-Log, Security-Header.
+8. Rollen im UI: alle freigeschalteten Kolleginnen und Kollegen sehen alle Tickets (Vertretung, Unterstützung; `canSeeTicket`/`visibleSql` in `src/lib/auth.ts`); das Ansehen eines fremden Tickets wird einmal je Person, Ticket und Tag im Audit-Log festgehalten (`fremdes_ticket_angesehen`). Verwaltung (Dashboard, Team, Einstellungen, Testphase, Audit-Log) nur Admin. Security-Header.
 9. **Testsperre** (`deliver()` in `src/lib/mailer.ts`, vor jedem Versanddienst): Ist das Ticket `is_test` (aus der Datenbank gelesen, nicht vom
    Aufrufer übergeben) oder liegt die Empfängerdomain auf einer reservierten Testdomain (`example.com|org|net` inkl. Subdomains, `*.example`,
    `*.test`, `*.invalid`, `*.local`), wird **nie** Brevo/Postmark aufgerufen: Rückgabe „simuliert“, Audit `mail_out` mit `mode: "test_gesperrt"`

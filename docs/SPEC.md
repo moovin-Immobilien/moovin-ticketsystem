@@ -37,7 +37,7 @@ Ticketsystem bearbeitet. Claude beantwortet Anliegen auf Basis einer Wissensdate
 | AM-Zugriff | Eigene Oberfläche, nur Google-Login (Workspace-Domain moovin.de, Scopes openid/email/profile). Unbekannte moovin-Adressen erst nach Freischaltung durch Admin |
 | Wissen | Objektinfos automatisch per API aus moovin, AM ergänzt/prüft. Allgemeine FAQ pflegt Ops zentral |
 | Ton | „Sie“, Antwort in der Sprache der eingehenden Mail |
-| Zuteilung | AM des Objekts (aus moovin, sonst laut CRM über das in der Mail erkannte Objekt); ohne AM → Allgemeiner Eingang. Abwesenheit mit Vertretung (ohne Vertretung → Allgemeiner Eingang). Überfällige sieht das Team |
+| Zuteilung | AM des Objekts (aus moovin, sonst laut CRM über das in der Mail erkannte Objekt); ohne AM → Allgemeiner Eingang. Abwesenheit mit Vertretung (ohne Vertretung → Allgemeiner Eingang). Alle Tickets sieht das ganze Team (Vertretung, Unterstützung; seit 01.12.2026) |
 | SLA | Menschlich bearbeitete Tickets: Antwort am gleichen Werktag |
 | Stack | Next.js auf Vercel, Postgres (Supabase, Region Frankfurt), Claude API |
 | API-Auth | HMAC-signierte Requests mit Zeitstempel, Schlüssel rotierbar, jeder Aufruf geloggt; keine IP-Allowlist (feste Ausgangs-IPs kosten bei Vercel extra) |
@@ -93,7 +93,7 @@ Nicht eindeutig → keine Terminaktion, Rückfrage an den Bewerber.
 - **Menü:** zwei Gruppen. *Arbeiten* (alle): Mein Bereich · Allgemeiner Eingang · Alle Tickets · Wissen. *Verwaltung* (nur Admin, mit Trenner):
   Dashboard · Team · Einstellungen · Testphase · Audit-Log. Seitenüberschrift = Menüname; der aktive Punkt ist auch auf Unterseiten markiert.
   Ansichten innerhalb einer Seite sind Unterreiter (Unterstrich), nicht Menüpunkte. Jede Seite ist über Menü oder Reiter erreichbar.
-- **Mein Bereich** (Startseite), Reiter mit Zähler (Zu erledigen, ▲ Chancen, Offene Aufgaben, Wartet, Automatisch erledigt, Erledigt; rechts Abwesenheit):
+- **Mein Bereich** (Startseite); Auswahl „Bereich von …“ zeigt den Bereich einer Kollegin/eines Kollegen (Vertretung, Unterstützung, Hinweisleiste, ohne Reiter Abwesenheit). Reiter mit Zähler (Zu erledigen, ▲ Chancen, Offene Aufgaben, Wartet, Automatisch erledigt, Erledigt; rechts Abwesenheit):
   - *Zu erledigen:* Entwürfe zur Freigabe und Handantworten, Überfällige oben.
   - *Offene Aufgaben:* Tabelle `tasks`; **eine Aufgabe je Ticket** als Checkliste – Punkte entstehen bei Verschiebewunsch, Rückzug, Interesse,
     Notiz-Aktion und Signalen (Fall B) und werden an die bestehende Aufgabe angehängt; Abhaken im Ticketsystem.
@@ -104,15 +104,17 @@ Nicht eindeutig → keine Terminaktion, Rückfrage an den Bewerber.
 - **Allgemeiner Eingang:** alles ohne zuständigen AM (unbekannter Absender, ohne Objekt, nicht zuständig, AM abwesend ohne Vertretung).
   Mit Grund (z. B. „gehört laut CRM zu … – noch nicht freigeschaltet“). Zuordnung per Klick zu Objekt und/oder AM; ohne AM-Auswahl
   übernimmt der AM laut CRM, sonst der AM, der das Objekt zuletzt betreut hat. Audit-Log.
-- **Alle Tickets:** Ansichten Offen / Meine / Wartet / Überfällig / Erledigt, Filter nach Mailadresse. Den Allgemeinen Eingang gibt es nur als eigenen Menüpunkt.
+- **Alle Tickets:** Ansichten Offen / Meine / Wartet / Überfällig / Erledigt, Filter nach zuständigem AM (auch „Allgemeiner Eingang“) und Mailadresse. Den Allgemeinen Eingang gibt es nur als eigenen Menüpunkt.
 - **Ticket-Detail:** Verlauf, Bewerber-Kontext live aus moovin, KI-Analyse, editierbarer Entwurf, Aktionen (an/aus),
   „Freigeben & senden“, „Neu generieren“, „Ohne Antwort schließen“, Übernehmen, Zuordnen.
+  - „‹ Vorheriges / Nächstes ›“ blättert in der Liste, zu der das Ticket gehört (Zu erledigen des zuständigen AM, ohne AM: Allgemeiner Eingang),
+    in derselben Reihenfolge; steht das Ticket nicht mehr darin (z. B. nach dem Senden), führt „Nächstes offenes“ zum ersten offenen Ticket.
   - Interne Notizen (nie an Bewerber, moovin oder KI) und Weitergabe an Kollegen mit Kommentar.
   - Bearbeitungssperre: Anzeige, wer das Ticket gerade offen hat; Warnung vor dem Senden, wenn inzwischen jemand geantwortet hat.
   - Zusammenführen zweier Tickets desselben Absenders; Verlauf bleibt vollständig.
 - **Abwesenheit** (Reiter in Mein Bereich): Zeitraum + Vertretung (AM selbst, Admin für alle). Neue und offene Tickets/Aufgaben gehen an die Vertretung,
   ohne Vertretung in den Allgemeinen Eingang. Danach bleiben sie bei der Vertretung; Tickets aus dem Allgemeinen Eingang gehen zurück an den AM.
-- **Suche** (Kopfzeile, gehört zu Alle Tickets) über alle Tickets (Name, Mailadresse, Objekt, Ticket-Nr.) mit denselben Sichtrechten.
+- **Suche** (Kopfzeile, gehört zu Alle Tickets) über alle Tickets (Name, Mailadresse, Objekt, Ticket-Nr.).
 - **Einstellungen (Admin):** Reiter *Anbindungen* (Schalter moovin-Anbindung, Mail-Eingang Brevo, CRM-Abgleich mit Stand und Knopf), *Objekte & AMs* (AMs laut CRM mit „Freischalten“, Objektsuche), *Autonomie* (Modus je Anliegen, Trefferquote je Signal).
 - **Dashboard (Admin):** Tickets pro Tag/Woche, erste Antwortzeit (Median/90 %), Auto-Quote je Anliegen, offene/überfällige Tickets, offene Aufgaben je AM.
 - **Wissen:** FAQ (global) und Ergänzungen je Objekt; Objektdaten aus moovin read-only daneben.
@@ -130,7 +132,7 @@ Nicht eindeutig → keine Terminaktion, Rückfrage an den Bewerber.
 - Zuordnung per Klick zu einem Objekt ohne AM-Auswahl: AM laut CRM, sonst der AM, der das Objekt zuletzt betreut hat.
 - Tickets „wartet auf Bewerber“ haben keine Fälligkeit; die Antwort des Bewerbers setzt sie neu.
 - Fälligkeit: Eingang an Werktag vor 16:00 → 18:00 desselben Tages; sonst nächster Werktag 12:00 (Europe/Berlin).
-- Überfällige Tickets sieht das ganze Team.
+- Alle Tickets sieht das ganze Team (Vertretung, Unterstützung).
 
 ### 4.8 KPIs
 Erste Antwortzeit, Anteil Auto-Antworten, Quote unverändert übernommener Entwürfe je Intent, Eskalationen,
@@ -222,7 +224,7 @@ Bonität, Herkunft o. Ä.; unbekannte Werte verwirft der Server).
 - Hosting EU (Vercel Region `fra1`, Postgres Frankfurt). AVV mit Anthropic, Zero-Data-Retention anfragen.
 - Datenminimierung: Claude sieht nur den Ausschnitt zum Absender; keine Anhänge, kein Score.
 - Secrets nur als Umgebungsvariablen, nie im Code/Chat.
-- Rollen: `am`, `admin`. AM sieht eigene Tickets, Allgemeinen Eingang und Überfällige (auch in der Suche).
+- Rollen: `am`, `admin`. Alle freigeschalteten Kolleginnen und Kollegen sehen und bearbeiten alle Tickets (Vertretung, Unterstützung); Aktionen laufen unter dem eigenen Namen. Das Ansehen eines fremden Tickets wird einmal je Person, Ticket und Tag im Audit-Log festgehalten. Verwaltung nur Admin.
 - Keine proaktiven Mails an Bewerber, keine Massen-Freigabe; Eingriffe in moovin nur über die fünf API-Aufrufe.
 - CRM (Zoho) nur lesend, nur Abschlüsse der Vermietung und Benutzernamen/-adressen; Kundennamen sieht nur das Team, nie die KI.
 - Audit-Log unveränderlich (insert-only).
