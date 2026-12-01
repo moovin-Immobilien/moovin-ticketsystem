@@ -132,18 +132,31 @@ export async function requireAdmin(): Promise<Agent> {
   return a;
 }
 
-/** Darf der Agent dieses Ticket sehen? Eigene, Allgemeiner Eingang (ohne AM), überfällige; Admin alles. */
-export async function canSeeTicket(agent: Agent, t: { assignee_email: string | null; due_at: Date | null; status: string }) {
-  if (agent.role === "admin") return true;
-  if (!t.assignee_email || t.assignee_email === agent.email) return true;
-  return !!t.due_at && new Date(t.due_at) < new Date() && !["beantwortet", "geschlossen"].includes(t.status);
+/**
+ * Darf der Agent dieses Ticket sehen und bearbeiten? Alle freigeschalteten Kolleginnen und Kollegen sehen alle Tickets –
+ * für Vertretungen und Unterstützung (Entscheidung 01.12.2026). Fremde Tickets anzusehen wird protokolliert (logForeignView).
+ * Die Parameter bleiben, damit sich die Regel später wieder einschränken lässt, ohne die Aufrufer zu ändern.
+ */
+// eslint-disable-next-line @typescript-eslint/no-unused-vars
+export async function canSeeTicket(_agent: Agent, _t: { assignee_email: string | null; due_at: Date | null; status: string }) {
+  return true;
 }
 
 /** SQL-Bedingung zu canSeeTicket (Alias t). */
-export function visibleSql(agent: Agent) {
-  return agent.role === "admin"
-    ? sql`true`
-    : sql`(t.assignee_email = ${agent.email} or t.assignee_email is null or (t.due_at < now() and t.status not in ('beantwortet','geschlossen')))`;
+// eslint-disable-next-line @typescript-eslint/no-unused-vars
+export function visibleSql(_agent: Agent) {
+  return sql`true`;
+}
+
+/** Ansicht eines fremden Tickets (zugeordnet an andere Person) im Audit-Log festhalten – höchstens einmal je Person, Ticket und Tag. */
+export async function logForeignView(agent: Agent, ticketId: number, assignee: string | null) {
+  if (!assignee || assignee === agent.email) return;
+  const actor = `am:${agent.email}`;
+  const [seen] = await sql`select 1 from ticket.audit_log where actor = ${actor} and ticket_id = ${ticketId}
+    and detail->>'event' = 'fremdes_ticket_angesehen' and at > date_trunc('day', now())`;
+  if (seen) return;
+  await sql`insert into ticket.audit_log (actor, kind, ticket_id, detail)
+    values (${actor}, 'ticket', ${ticketId}, ${sql.json({ event: "fremdes_ticket_angesehen", zustaendig: assignee })})`;
 }
 
 // ---------- Testtickets (Testbatterie) ----------
