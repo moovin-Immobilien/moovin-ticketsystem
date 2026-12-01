@@ -1,7 +1,7 @@
 import Link from "next/link";
 import { notFound } from "next/navigation";
 import { sql } from "@/lib/db";
-import { requireAgent, canSeeTicket } from "@/lib/auth";
+import { requireAgent, canSeeTicket, logForeignView } from "@/lib/auth";
 import { MoovinClient } from "@/lib/moovin/client";
 import type { ApplicantContext } from "@/lib/moovin/types";
 import { StatusBadge, IntentBadge, ConfidenceBar, fmtLong, VerifiedBadge, TestBadge, TaskText } from "@/components/ui";
@@ -22,6 +22,7 @@ export default async function TicketPage(props: PageProps<"/tickets/[id]">) {
   if (!Number.isInteger(ticketId)) notFound();
   const [t] = await sql`select t.*, a.name as assignee_name from ticket.tickets t left join ticket.agents a on a.email = t.assignee_email where t.id = ${ticketId}`;
   if (!t || !(await canSeeTicket(agent, t as never))) notFound();
+  await logForeignView(agent, ticketId, t.assignee_email);
 
   const messages = await sql`select * from ticket.messages where ticket_id = ${ticketId} order by created_at asc`;
   const atts = (await sql<{ id: string; message_id: string; filename: string; content_type: string; size_bytes: number; forwarded_at: Date | null; head: Buffer | null }[]>`select id, message_id, filename, content_type, size_bytes, forwarded_at, substring(content from 1 for 16) as head
