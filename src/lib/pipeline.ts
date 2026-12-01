@@ -441,7 +441,8 @@ export async function sendDraft(opts: { ticketId: number; draftId: number; actor
   const references = [lastIn?.references_hdr, lastIn?.mail_message_id].filter(Boolean).join(" ") || null;
 
   // Datenschutz-Anliegen: das Datenschutzteam liest automatisch mit (CC) – ersetzt die separate Weiterleitung (Feedback-Paket 2, D.4)
-  const cc = ticket.intent === "konto_datenschutz" ? [env.datenschutzAddress()] : [];
+  // Beschwerden: die Beschwerdestelle liest in Kopie mit (Paket 4, T-209)
+  const cc = ticket.intent === "konto_datenschutz" ? [env.datenschutzAddress()] : ticket.intent === "beschwerde" ? [env.beschwerdeAddress()] : [];
   const { delivery, providerMessageId } = await sendMailDetailed({ to, cc, subject, text: finalText, inReplyTo: lastIn?.mail_message_id ?? null, references, messageId, ticketId });
   if (delivery === "fehler") throw new Error("Versand fehlgeschlagen – bitte erneut versuchen");
 

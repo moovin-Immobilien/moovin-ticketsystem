@@ -34,7 +34,7 @@ insert into ticket.knowledge_articles (scope, title, body, tags, source, updated
  '{video,virtuell,online,360,rundgang,besichtigung,ferne}', 'moovin', 'hilfecenter-import'),
 
 ('global', 'Nach der Besichtigung: Wohnung anmieten',
- 'Wer die Wohnung mieten möchte, bestätigt das Mietinteresse über den Button „Bewerbung vervollständigen“ in der E-Mail, die nach der Besichtigung kommt. Erst danach wird der Upload für die Bonitätsunterlagen im Profil freigeschaltet bzw. geprüft und die Bewerbung dem Eigentümer vorgeschlagen. Anschließend meldet sich ein Account Manager zu den nächsten Schritten. Quelle: help.moovin.de (Was muss ich nach der Besichtigung tun?, Wohnung gefallen – was tun?)',
+ 'Wer die Wohnung mieten möchte, bestätigt das Mietinteresse über den Button „Ja, ich habe Interesse“ in der E-Mail „Möchten Sie die Wohnung anmieten?“, die nach der Besichtigung kommt (wer kein Interesse mehr hat, klickt dort „Nein, kein Interesse“). Erst danach wird der Upload für die Bonitätsunterlagen im Profil freigeschaltet bzw. geprüft und die Bewerbung dem Eigentümer vorgeschlagen. Anschließend meldet sich ein Account Manager zu den nächsten Schritten. Quelle: help.moovin.de (Was muss ich nach der Besichtigung tun?, Wohnung gefallen – was tun?)',
  '{anmieten,mieten,interesse,bestätigen,nach,besichtigung,vervollständigen,zusage}', 'moovin', 'hilfecenter-import'),
 
 ('global', 'Benötigte Unterlagen',
