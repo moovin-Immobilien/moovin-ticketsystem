@@ -6,7 +6,7 @@ import { INTENT_LABEL, INTENTS, type Intent } from "@/lib/intents";
 import { StatusBadge, IntentBadge, fmtDateTime, fmtLong, TestBadge, TaskText } from "@/components/ui";
 import { taskDoneAction, reviewedAction, closeAction, reopenAction } from "../tickets/[id]/actions";
 import { markClass, WhyLine } from "@/components/signals";
-import { MeinHeader, MEIN_TABS, doneByMe, DONE_DAYS, type MeinTab } from "./MeinHeader";
+import { MeinHeader, MEIN_TABS, doneByMe, DONE_DAYS, resolveOwner, type MeinTab } from "./MeinHeader";
 import type { Signal } from "@/lib/signals";
 
 export default async function MeinBereich(props: PageProps<"/mein">) {
@@ -15,19 +15,21 @@ export default async function MeinBereich(props: PageProps<"/mein">) {
   const sp = await props.searchParams;
   const tab = (MEIN_TABS.includes(sp.tab as MeinTab) ? sp.tab : "todo") as MeinTab;
   const intentFilter = typeof sp.anliegen === "string" && INTENTS.includes(sp.anliegen as Intent) ? sp.anliegen : "";
-  const me = agent.email;
+  // Bereich von: eigener oder der einer Kollegin/eines Kollegen (?am=) – für Vertretung und Unterstützung
+  const owner = await resolveOwner(agent, sp.am);
+  const me = owner.email;
   // Testtickets: für AMs standardmäßig ausgeblendet (Schalter „TEST ein/aus“), Admins sehen sie
   const tests = testSql(await showTestTickets(agent));
 
   return (
     <div className="space-y-5">
-      <MeinHeader agent={agent} active={tab} />
+      <MeinHeader agent={agent} active={tab} owner={owner} />
 
       {tab === "chancen" && <Chancen me={me} tests={tests} />}
       {tab === "todo" && <Todo me={me} tests={tests} />}
       {tab === "aufgaben" && <Aufgaben me={me} tests={tests} />}
       {tab === "wartet" && <Wartet me={me} tests={tests} />}
-      {tab === "auto" && <Auto me={me} intent={intentFilter} tests={tests} />}
+      {tab === "auto" && <Auto me={me} intent={intentFilter} tests={tests} am={me === agent.email ? "" : me} />}
       {tab === "erledigt" && <Erledigt me={me} tests={tests} />}
     </div>
   );
@@ -42,7 +44,7 @@ async function Erledigt({ me, tests }: { me: string; tests: Frag }) {
     order by greatest(t.updated_at, coalesce(t.closed_at, t.updated_at)) desc limit 200`;
   return (
     <div className="space-y-3">
-      <p className="text-xs text-muted">Von Ihnen beantwortete oder geschlossene Tickets der letzten {DONE_DAYS} Tage. Neue Mails des Absenders öffnen ein Ticket automatisch wieder.</p>
+      <p className="text-xs text-muted">Beantwortete oder geschlossene Tickets der letzten {DONE_DAYS} Tage. Neue Mails des Absenders öffnen ein Ticket automatisch wieder.</p>
       <TicketTable rows={rows} empty="Noch nichts erledigt." extra={(t) => (
         <span className="flex items-center gap-2 text-xs text-muted">
           {t.status === "beantwortet" ? `beantwortet ${fmtLong(t.last_out ?? t.updated_at)}` : `geschlossen ${fmtLong(t.closed_at ?? t.updated_at)}`}
@@ -136,7 +138,7 @@ async function Wartet({ me, tests }: { me: string; tests: Frag }) {
   );
 }
 
-async function Auto({ me, intent, tests }: { me: string; intent: string; tests: Frag }) {
+async function Auto({ me, intent, tests, am }: { me: string; intent: string; tests: Frag; am: string }) {
   // Quote: Testtickets zählen nie mit
   const [q] = await sql`select count(*) filter (where auto_handled) as auto, count(*) as total from ticket.tickets
     where assignee_email = ${me} and first_response_at > now() - interval '30 days' and not is_test`;
@@ -154,6 +156,7 @@ async function Auto({ me, intent, tests }: { me: string; intent: string; tests: 
         </div>
         <form className="flex gap-2 ml-auto" action="/mein">
           <input type="hidden" name="tab" value="auto" />
+          {am && <input type="hidden" name="am" value={am} />}
           <select name="anliegen" defaultValue={intent} className="input w-60">
             <option value="">Alle Anliegen</option>
             {intents.map((i) => <option key={i.intent} value={i.intent}>{INTENT_LABEL[i.intent as Intent] ?? i.intent}</option>)}

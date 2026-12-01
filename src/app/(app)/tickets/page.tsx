@@ -23,9 +23,12 @@ export default async function TicketsPage(props: PageProps<"/tickets">) {
   if (sp.view === "pool") redirect("/eingang");
   const view = (VIEWS.some((v) => v.key === sp.view) ? sp.view : "offen") as (typeof VIEWS)[number]["key"];
   const email = typeof sp.email === "string" ? sp.email.toLowerCase().trim() : "";
+  // Filter nach zuständigem AM (für Vertretung/Unterstützung): "" = alle, "pool" = ohne AM, sonst Adresse
+  const am = typeof sp.am === "string" ? sp.am.toLowerCase().trim() : "";
+  const agents = await sql`select email, name from ticket.agents where active order by name`;
   const open = sql`t.status not in ('beantwortet','geschlossen','wartet') and t.merged_into is null`;
 
-  // Sichtbarkeit: Admin alles; AM eigene + Pool + überfällige
+  // Sichtbarkeit: das ganze Team sieht alle Tickets (visibleSql)
   const visible = visibleSql(agent);
   const tests = testSql(await showTestTickets(agent));
   const filter =
@@ -34,13 +37,14 @@ export default async function TicketsPage(props: PageProps<"/tickets">) {
     view === "wartet" ? sql`t.status = 'wartet'` :
     view === "erledigt" ? sql`t.status in ('beantwortet','geschlossen')` : open;
   const byEmail = email ? sql`and t.sender_email = ${email}` : sql``;
+  const byAm = am === "pool" ? sql`and t.assignee_email is null` : am ? sql`and t.assignee_email = ${am}` : sql``;
 
   const rows = await sql`
     select t.*, a.name as assignee_name,
       (select count(*) from ticket.messages m where m.ticket_id = t.id) as msg_count,
       (select count(*) from ticket.actions x where x.ticket_id = t.id and x.status in ('vorgeschlagen','blockiert')) as open_actions
     from ticket.tickets t left join ticket.agents a on a.email = t.assignee_email
-    where ${visible} and ${tests} and ${filter} ${byEmail}
+    where ${visible} and ${tests} and ${filter} ${byEmail} ${byAm}
     order by case when t.status in ('beantwortet','geschlossen') then 1 else 0 end, t.due_at asc nulls last, t.created_at desc
     limit 200`;
 
@@ -54,7 +58,7 @@ export default async function TicketsPage(props: PageProps<"/tickets">) {
 
   return (
     <div className="space-y-5">
-      <PageHeader title="Alle Tickets" sub={agent.role === "admin" ? "Alle Tickets aller AMs – Ansicht wählen oder nach Mailadresse filtern." : "Eigene Tickets, Allgemeiner Eingang und überfällige Tickets aller AMs."} />
+      <PageHeader title="Alle Tickets" sub="Alle Tickets des Teams – Ansicht wählen, nach AM oder Mailadresse filtern." />
       <div className="grid grid-cols-2 md:grid-cols-4 gap-3">
         <Kpi label="Offen" value={counts.offen} />
         <Kpi label="Überfällig" value={counts.ueberfaellig} warn={Number(counts.ueberfaellig) > 0} />
@@ -64,12 +68,18 @@ export default async function TicketsPage(props: PageProps<"/tickets">) {
 
       <div className="flex flex-wrap items-end gap-3">
         <div className="flex-1 min-w-0">
-          <SubTabs items={VIEWS.map((v) => ({ href: `/tickets?view=${v.key}${email ? `&email=${encodeURIComponent(email)}` : ""}`, label: v.label, active: view === v.key, testId: `view-${v.key}` }))} />
+          <SubTabs items={VIEWS.map((v) => ({ href: `/tickets?view=${v.key}${email ? `&email=${encodeURIComponent(email)}` : ""}${am ? `&am=${encodeURIComponent(am)}` : ""}`, label: v.label, active: view === v.key, testId: `view-${v.key}` }))} />
         </div>
         <form className="flex gap-2" action="/tickets">
           <input type="hidden" name="view" value={view} />
-          <input name="email" defaultValue={email} placeholder="Nach Mailadresse filtern" className="input w-64" />
-          {email && <Link href={`/tickets?view=${view}`} className="btn-ghost">×</Link>}
+          <select name="am" defaultValue={am} className="input w-52" data-testid="am-filter" aria-label="Zuständiger AM">
+            <option value="">Alle AMs</option>
+            <option value="pool">Allgemeiner Eingang</option>
+            {agents.map((a) => <option key={a.email} value={a.email}>{a.email === agent.email ? `${a.name} (ich)` : a.name}</option>)}
+          </select>
+          <input name="email" defaultValue={email} placeholder="Nach Mailadresse filtern" className="input w-56" />
+          <button className="btn-ghost">Filtern</button>
+          {(email || am) && <Link href={`/tickets?view=${view}`} className="btn-ghost" title="Filter zurücksetzen">×</Link>}
         </form>
       </div>
 

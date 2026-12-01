@@ -28,7 +28,7 @@ export default async function Suche(props: PageProps<"/suche">) {
       </form>
       {q && (
         <div className="card overflow-hidden" data-testid="search-results">
-          <div className="px-4 py-2 text-xs text-muted bg-canvas">{rows.length} Treffer{agent.role !== "admin" ? " (eigene, Allgemeiner Eingang und überfällige Tickets)" : ""}</div>
+          <div className="px-4 py-2 text-xs text-muted bg-canvas">{rows.length} Treffer</div>
           <table className="w-full text-sm">
             <tbody>
               {rows.length === 0 && <tr><td className="px-4 py-8 text-center text-muted">Keine Treffer.</td></tr>}
