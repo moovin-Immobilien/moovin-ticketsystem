@@ -695,6 +695,22 @@ async function main() {
       const first = await lena.locator("tbody tr").first().innerText();
       assert(first.includes(`T-${annaId}`), `oben: ${first.slice(0, 60)}`);
     });
+    await check("Ticket: „Vorheriges/Nächstes“ folgt der Reihenfolge von „Zu erledigen“; nach dem Senden führt „Nächstes offenes“ weiter", async () => {
+      await lena.goto(`${BASE}/mein?tab=todo`);
+      const ids = (await lena.locator("tbody tr").evaluateAll((rs: Element[]) => rs.map((r) => r.getAttribute("data-testid")))).map((x: string) => Number(x.replace("row-", "")));
+      assert(ids.length >= 2, `zu wenige Tickets: ${ids.length}`);
+      await lena.goto(`${BASE}/tickets/${ids[0]}`);
+      assert((await lena.locator('[data-testid="ticket-pos"]').innerText()).includes(`1 von ${ids.length}`), await lena.locator('[data-testid="ticket-pos"]').innerText());
+      assert(await lena.locator('a[data-testid="ticket-prev"]').count() === 0, "Vorheriges beim ersten Ticket aktiv");
+      await lena.click('a[data-testid="ticket-next"]');
+      await lena.waitForURL(`${BASE}/tickets/${ids[1]}`);
+      await lena.click('a[data-testid="ticket-prev"]');
+      await lena.waitForURL(`${BASE}/tickets/${ids[0]}`);
+      // Ticket, das nicht (mehr) in der Liste steht → „Nächstes offenes“ = erstes Ticket der Liste
+      const [done] = await sql`select id from ticket.tickets where assignee_email = ${LENA} and status in ('beantwortet','geschlossen') limit 1`;
+      await lena.goto(`${BASE}/tickets/${done.id}`);
+      assert((await lena.locator('a[data-testid="ticket-next"]').innerText()).includes("Nächstes offenes") && (await lena.locator('a[data-testid="ticket-next"]').getAttribute("href")) === `/tickets/${ids[0]}`, "Nächstes offenes");
+    });
 
     console.log("\n5 Wartet auf Bewerber");
     let ninaId = 0;
@@ -835,12 +851,37 @@ async function main() {
         assert((await admin.locator('[data-testid="search-results"]').innerText()).includes(`T-${annaId}`), `kein Treffer für ${q}`);
       }
     });
-    await check("Suche beachtet Rollen: AM findet fremde, nicht überfällige Tickets nicht", async () => {
+    await check("Vertretung/Unterstützung: AM sieht Tickets von Kollegen (Suche, Ticket, Bereich, AM-Filter); Ansehen wird einmal je Tag protokolliert", async () => {
       await sql`update ticket.tickets set due_at = now() + interval '1 day' where assignee_email = ${JONAS}`;
-      const [t] = await sql`select id, sender_name from ticket.tickets where assignee_email = ${JONAS} and status not in ('beantwortet','geschlossen') limit 1`;
+      const [t] = await sql`select id, sender_name from ticket.tickets where assignee_email = ${JONAS} and status not in ('beantwortet','geschlossen') and not is_test limit 1`;
       const p = await loginAs(browser, NEU);
       await p.goto(`${BASE}/suche?q=T-${t.id}`);
-      assert((await p.locator('[data-testid="search-results"]').innerText()).includes("0 Treffer"), "fremdes Ticket gefunden");
+      assert((await p.locator('[data-testid="search-results"]').innerText()).includes(`T-${t.id}`), "fremdes Ticket in der Suche nicht gefunden");
+      await p.goto(`${BASE}/tickets/${t.id}`);
+      assert((await p.locator('[data-testid="assignee"]').innerText()).includes("Jonas"), "Ticket nicht sichtbar");
+      await p.reload();
+      const logs = await sql`select detail from ticket.audit_log where ticket_id = ${t.id} and actor = ${"am:" + NEU} and detail->>'event' = 'fremdes_ticket_angesehen'`;
+      assert(logs.length === 1 && logs[0].detail.zustaendig === JONAS, JSON.stringify(logs));
+      // eigenes Ticket wird nicht protokolliert
+      const [own] = await sql`select id from ticket.tickets where assignee_email = ${JONAS} limit 1`;
+      await jonas.goto(`${BASE}/tickets/${own.id}`);
+      assert(!(await sql`select 1 from ticket.audit_log where ticket_id = ${own.id} and actor = ${"am:" + JONAS} and detail->>'event' = 'fremdes_ticket_angesehen'`).length, "eigenes Ticket protokolliert");
+      // Bereich eines Kollegen
+      await p.goto(`${BASE}/mein?tab=todo&am=${encodeURIComponent(JONAS)}`);
+      assert(await p.locator('[data-testid="colleague-banner"]').count() === 1, "Hinweis „Bereich von …“ fehlt");
+      assert(await p.locator(`[data-testid="row-${t.id}"]`).count() === 1, "Ticket des Kollegen fehlt in seinem Bereich");
+      assert(await p.locator('[data-testid="tab-abwesenheit"]').count() === 0, "Abwesenheit im fremden Bereich");
+      assert((await p.locator('[data-testid="tab-aufgaben"]').getAttribute("href"))!.includes("am="), "Reiter verlieren die Auswahl");
+      await p.locator('[data-testid="colleague-picker"]').selectOption(NEU);
+      await p.waitForURL((u: URL) => u.pathname === "/mein" && !u.search.includes("am="));
+      assert(await p.locator('[data-testid="colleague-banner"]').count() === 0, "eigener Bereich zeigt Hinweis");
+      // Alle Tickets: Filter nach AM
+      await p.goto(`${BASE}/tickets?view=offen&am=${encodeURIComponent(JONAS)}`);
+      const rows = await p.locator("tbody tr").allInnerTexts();
+      assert(rows.length > 0 && rows.every((r: string) => r.includes("Jonas")), `AM-Filter: ${rows.map((r: string) => r.slice(-30)).join(" | ")}`);
+      await p.goto(`${BASE}/tickets?view=offen&am=pool`);
+      const pool = await p.locator("tbody tr").allInnerTexts();
+      assert(pool.every((r: string) => r.includes("Allg. Eingang") || r.includes("Keine Tickets")), "Filter Allgemeiner Eingang");
     });
 
     console.log("\n12 Dashboard");
