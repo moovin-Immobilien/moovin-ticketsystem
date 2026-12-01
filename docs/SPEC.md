@@ -171,11 +171,11 @@ Anzahl Termin-Absagen (→ No-Show-Effekt), offene/überfällige Tickets.
 - Auto-Versand nur für allgemeine Anliegen (Wohnungssuche, Datenschutz, Login) und nie mit Aufgabe.
 - **An:** Verhalten wie zuvor; das CRM ergänzt nur, wenn moovin keinen AM liefert.
 - Antwortstil ohne moovin-API (Feedback-Paket 2): Die Antwort ist eine Wegweisung, kein Vermerk – Termine zu-/absagen über den Link in der
-  Einladungsmail, Mietinteresse über den Button in der Mail „Wollen Sie die Wohnung mieten?“, Unterlagen/Stand/Löschung im Login, Fragen zur
+  Einladungsmail, Mietinteresse über den Button in der Mail „Möchten Sie die Wohnung anmieten?“, Unterlagen/Stand/Löschung im Login, Fragen zur
   Wohnung über das Exposé, Eigentümer über das Kontaktformular moovin.de/vermieten. „Geben wir weiter“ nur bei Unterlagen, Anmietwunsch/Frist,
   Rückzug und Beschwerde (dort entsteht die eine Aufgabe für den AM); kein „Ihr Ansprechpartner meldet sich“ als Fallback. Jede Antwort endet
   mit dem Hinweis auf den Login. Bei Datenschutz-Anliegen geht die Antwort mit datenschutz@moovin.de in Kopie (`messages.cc_email`), die
-  separate Weiterleitung entfällt.
+  separate Weiterleitung entfällt. Bei Beschwerden geht die Antwort mit beschwerde@moovin.de in Kopie (`BESCHWERDE_ADDRESS`, seit Paket 4).
 - Feedback-Paket 3 (Lauf 4): Unterlagen per Mail → keine Eingangsbestätigung, nur die Bitte, sie im Profil hochzuladen (Aufgabe für den AM bleibt);
   Verschiebewunsch ohne API → keine Aufgabe und keine Mail an den AM; „Wir melden uns kurzfristig“ nur bei Abschluss-Chancen (Anmietwunsch nach
   Besichtigung, mit Frist, Vertragsphase); Beschwerde über eine Absage → „intern prüfen“, kein Login-Hinweis; Notfall am Besichtigungstag (niemand
@@ -191,6 +191,14 @@ Anzahl Termin-Absagen (→ No-Show-Effekt), offene/überfällige Tickets.
   geschlossen, sondern liegen ohne KI-Entwurf im Allgemeinen Eingang (zuordnen oder ohne Antwort schließen). Reine Systemadressen (no-reply, Bounce,
   ImmoScout) bleiben automatisch geschlossen. Eskalation ist nur eine Markierung („vorrangig bearbeiten“), es wird niemand per Mail informiert.
   Angebote, mehr Miete zu zahlen, werden in der Antwort nicht aufgegriffen und sind kein Signal (keine Stufe).
+- Feedback-Paket 4 (01.12., Lauf 6 mit Fabian durchgegangen): Glückwunsch zur neuen Wohnung nach Vertragsabschluss; Satzdopplung „berücksichtigen“
+  in Verschiebewunsch/Absage entfernt (eigenes Beispiel Terminabsage); Anmietwunsch nach Besichtigung nennt beide Voraussetzungen (Interesse
+  bestätigen + vollständige Unterlagen) und nach dem Login-Link die Upload-Bitte („prüfen und dem Eigentümer vorschlagen“); Unterlagen ohne
+  Bonitätsauskunft → Link zur Bestellung; Begleitung zur Besichtigung wird bejaht; Beschwerden gehen mit beschwerde@moovin.de in Kopie,
+  Besichtigungs-Beschwerde mit Musterantwort; Rückzug bittet um „Nein, kein Interesse“ in „Möchten Sie die Wohnung anmieten?“ bzw. Absage über den Einladungslink; Mail- und Button-Namen laut echter Mail: „Möchten Sie die Wohnung anmieten?“, „Ja, ich habe Interesse“ / „Nein, kein Interesse“;
+  Notfall am Besichtigungstag ordnet Verzögerungen ein; Anmietwunsch ohne erkennbare Bewerbung nennt den Bewerbungsweg (Portal/moovin.de/mieten);
+  „Ist die Wohnung noch frei?“ → online = nicht vermietet, Einladung nach Bewerbung; Statusfrage ohne erkennbare Besichtigung ist eine
+  Rückfrage (awaits_reply, „besichtigt und bestätigt? Ja/Nein“), ein Ja gilt als Anmietwunsch nach Besichtigung (Stufe 1).
 
 
 ### 4.12 Ticket-Intelligenz: Chancen erkennen, richtig sortieren
