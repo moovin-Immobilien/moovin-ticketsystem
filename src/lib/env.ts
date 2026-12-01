@@ -25,6 +25,8 @@ export const env = {
   inboundAddress: () => process.env.INBOUND_ADDRESS ?? "mieter@moovin.de",
   // Löschungs-/Auskunftsanfragen nach DSGVO werden hierhin weitergeleitet
   datenschutzAddress: () => process.env.DATENSCHUTZ_ADDRESS ?? "datenschutz@moovin.de",
+  // Beschwerden: die Beschwerdestelle liest die Antwort automatisch in Kopie mit
+  beschwerdeAddress: () => process.env.BESCHWERDE_ADDRESS ?? "beschwerde@moovin.de",
   // Option: Kopie von Mail und Antwort im Bewerber in moovin ablegen (POST /applicants/{id}/correspondence); "0" schaltet ab
   copyCorrespondence: () => (process.env.MOOVIN_COPY_CORRESPONDENCE ?? "1") === "1",
   // Mail-Dienst für Eingang (Webhook-Format) und Versand: "brevo" (Standard) oder "postmark"
