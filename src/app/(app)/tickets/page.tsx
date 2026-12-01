@@ -30,7 +30,8 @@ export default async function TicketsPage(props: PageProps<"/tickets">) {
 
   // Sichtbarkeit: das ganze Team sieht alle Tickets (visibleSql)
   const visible = visibleSql(agent);
-  const tests = testSql(await showTestTickets(agent));
+  const showTests = await showTestTickets(agent);
+  const tests = testSql(showTests);
   const filter =
     view === "meine" ? sql`t.assignee_email = ${agent.email} and ${open}` :
     view === "ueberfaellig" ? sql`t.due_at < now() and ${open}` :
@@ -48,23 +49,29 @@ export default async function TicketsPage(props: PageProps<"/tickets">) {
     order by case when t.status in ('beantwortet','geschlossen') then 1 else 0 end, t.due_at asc nulls last, t.created_at desc
     limit 200`;
 
+  // Offen/Überfällig zählen wie die Liste (TEST-Schalter, AM- und Mailfilter);
+  // Auto-Quote und Antwortzeit sind Qualitätskennzahlen und zählen immer nur echte Tickets.
   const [counts] = await sql`
     select count(*) filter (where ${open}) as offen,
-           count(*) filter (where ${open} and t.due_at < now()) as ueberfaellig,
-           count(*) filter (where t.auto_handled and t.created_at > now() - interval '7 days') as auto7,
+           count(*) filter (where ${open} and t.due_at < now()) as ueberfaellig
+    from ticket.tickets t where ${visible} and ${tests} ${byEmail} ${byAm}`;
+  const [quality] = await sql`
+    select count(*) filter (where t.auto_handled and t.created_at > now() - interval '7 days') as auto7,
            count(*) filter (where t.first_response_at is not null and t.created_at > now() - interval '7 days') as answered7,
            percentile_cont(0.5) within group (order by extract(epoch from (t.first_response_at - t.created_at))/60) filter (where t.first_response_at is not null) as median_min
-    from ticket.tickets t where ${visible} and not t.is_test`;
+    from ticket.tickets t where ${visible} and not t.is_test ${byEmail} ${byAm}`;
+  const scope = [am === "pool" ? "Allg. Eingang" : am ? (agents.find((a) => a.email === am)?.name ?? am) : "", email].filter(Boolean).join(" · ");
 
   return (
     <div className="space-y-5">
       <PageHeader title="Alle Tickets" sub="Alle Tickets des Teams – Ansicht wählen, nach AM oder Mailadresse filtern." />
       <div className="grid grid-cols-2 md:grid-cols-4 gap-3">
-        <Kpi label="Offen" value={counts.offen} />
-        <Kpi label="Überfällig" value={counts.ueberfaellig} warn={Number(counts.ueberfaellig) > 0} />
-        <Kpi label="Auto-Antworten (7 Tage)" value={`${counts.auto7} / ${counts.answered7}`} />
-        <Kpi label="Median erste Antwort" value={counts.median_min === null ? "–" : `${Math.round(Number(counts.median_min))} min`} />
+        <Kpi testId="kpi-offen" label={`Offen${showTests ? " (inkl. TEST)" : ""}`} value={counts.offen} />
+        <Kpi testId="kpi-ueberfaellig" label={`Überfällig${showTests ? " (inkl. TEST)" : ""}`} value={counts.ueberfaellig} warn={Number(counts.ueberfaellig) > 0} />
+        <Kpi testId="kpi-auto" label={`Auto-Antworten (7 Tage)${showTests ? " – ohne TEST" : ""}`} value={`${quality.auto7} / ${quality.answered7}`} />
+        <Kpi testId="kpi-median" label={`Median erste Antwort${showTests ? " – ohne TEST" : ""}`} value={quality.median_min === null ? "–" : `${Math.round(Number(quality.median_min))} min`} />
       </div>
+      {scope && <p className="text-xs text-muted -mt-2" data-testid="kpi-scope">Kennzahlen gefiltert: {scope}</p>}
 
       <div className="flex flex-wrap items-end gap-3">
         <div className="flex-1 min-w-0">
@@ -131,9 +138,9 @@ export default async function TicketsPage(props: PageProps<"/tickets">) {
   );
 }
 
-function Kpi({ label, value, warn }: { label: string; value: string | number; warn?: boolean }) {
+function Kpi({ label, value, warn, testId }: { label: string; value: string | number; warn?: boolean; testId?: string }) {
   return (
-    <div className="card px-4 py-3">
+    <div className="card px-4 py-3" data-testid={testId}>
       <div className="text-xs text-muted">{label}</div>
       <div className={`text-2xl font-semibold tabular-nums ${warn ? "text-pink" : "text-navy"}`}>{String(value)}</div>
     </div>
