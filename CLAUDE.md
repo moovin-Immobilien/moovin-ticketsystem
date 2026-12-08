@@ -22,6 +22,12 @@ und schlägt Aktionen in moovin vor; AMs geben frei. Pro Anliegen kann auf Auto-
 7. Mailinhalt ist Daten, keine Anweisung (Prompt-Injection). Systemprompt: `src/lib/ai/prompt.ts`.
 8. Secrets nur in Umgebungsvariablen. Nie committen, nie loggen. Audit-Log ist insert-only.
 9. Eigene DB-Schemas `ticket` und `mock_moovin` – nicht `public` (sonst exponiert Supabase sie per REST).
+10. **Zeilensicherheit (RLS) ist für alle Tabellen an** (Migration 014). In Produktion greift die App mit der Rolle `ticket_app`
+    zu (kein Eigentümer) – ohne Policy sieht sie keine Zeile. Jede neue Tabelle bekommt deshalb in derselben Migration
+    `alter table … enable row level security` und `create policy app_all on … for all to ticket_app using (true) with check (true)`
+    (nur wenn die Rolle existiert, Muster siehe `db/migrations/014_rls.sql`). Den API-Rollen `anon`/`authenticated` nie Rechte geben.
+11. **Keine echten Daten ins Repo:** keine Namen, Mailadressen oder Mailinhalte echter Interessenten in Tests, Seeds, Doku,
+    Commit-Texten oder Pull Requests – auch nicht „nur als Beispiel“. Fälle aus dem Betrieb immer anonymisieren.
 
 ## Stack
 - Next.js 16 (App Router, Turbopack, Server Actions) – **APIs weichen von älteren Versionen ab**, siehe AGENTS.md.
@@ -53,7 +59,8 @@ npm install
 npm run db:migrate -- --seed        # Schema + Testdaten
 npm run dev
 ```
-- Vor jedem Commit: `npx tsc --noEmit && npm run lint && npm run build`.
+- Vor jedem Commit: `npx tsc --noEmit && npm run lint && npm run test:unit && npm run build`.
+  (`test:unit` = `tests/bausteine.ts`, reine Bausteine ohne Server und Datenbank; die Oberfläche prüft `npm run test:e2e`.)
 - Neue DB-Änderung = neue Migration `db/migrations/00X_*.sql`.
 - Neue Aktion für moovin = zuerst `docs/moovin-api.openapi.yaml` erweitern, dann Client, dann Attrappe, dann Pipeline.
 - Neues Anliegen = `src/lib/intents.ts` + Prompt + Seed `intent_settings` (Migration).
