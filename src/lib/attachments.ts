@@ -64,9 +64,48 @@ export function classifyAttachment(filename: string, head: Uint8Array): Attachme
   return blocked("Dateityp nicht erlaubt");
 }
 
+/** Endungen, die zum erkannten Inhalt passen (Office-Dateien sind schon über die Endung erkannt). */
+const CONTENT_EXT: Record<string, string[]> = {
+  "application/pdf": ["pdf"],
+  "image/jpeg": ["jpg", "jpeg", "jpe", "jfif"],
+  "image/png": ["png"],
+  "image/gif": ["gif"],
+  "image/webp": ["webp"],
+  "image/heic": ["heic", "heif"],
+};
+const WINDOWS_RESERVED = /^(con|prn|aux|nul|com[0-9]|lpt[0-9])(\.|$)/i;
+/** Steuerzeichen und unsichtbare Richtungs-/Formatzeichen – mit ihnen lässt sich eine Endung optisch tarnen. */
+function invisible(c: number) {
+  return c < 0x20 || (c >= 0x7f && c <= 0x9f) || (c >= 0x200b && c <= 0x200f) || (c >= 0x202a && c <= 0x202e) || (c >= 0x2060 && c <= 0x2069) || c === 0xfeff;
+}
+
+/** Dateiname zum Speichern: ohne Pfade, Steuer- und unsichtbare Zeichen, auch unter Windows gültig, höchstens 120 Zeichen. */
+export function safeFilename(filename: string): string {
+  const visible = [...filename.normalize("NFC")].filter((ch) => !invisible(ch.codePointAt(0) ?? 0)).join("");
+  let name = visible.replace(/[\\/:*?"<>|]/g, "_").replace(/\s+/g, " ").replace(/^[. ]+|[. ]+$/g, "") || "anhang";
+  if (WINDOWS_RESERVED.test(name)) name = `_${name}`;
+  const chars = [...name];
+  if (chars.length > 120) {
+    const ext = extOf(name);
+    name = ext ? `${chars.slice(0, 119 - ext.length).join("").replace(/[. ]+$/, "")}.${ext}` : chars.slice(0, 120).join("");
+  }
+  return name;
+}
+
+/**
+ * Dateiname, unter dem ein Anhang auf dem Rechner landet (Download und Archiv): bereinigt, und die Endung passt zum
+ * erkannten Inhalt. Der Typ wird am Inhalt erkannt – auf dem Rechner entscheidet aber die Endung, womit die Datei
+ * geöffnet wird. „Rechnung.bat“ mit PDF-Anfang wird deshalb zu „Rechnung.bat.pdf“.
+ */
+export function downloadName(filename: string, cls: AttachmentClass): string {
+  const name = safeFilename(filename);
+  const exts = CONTENT_EXT[cls.mime];
+  return !exts || exts.includes(extOf(name)) ? name : `${name}.${exts[0]}`;
+}
+
 /** Dateiname für Content-Disposition: ASCII-Fallback plus UTF-8 (RFC 5987), ohne Steuerzeichen und Anführungszeichen. */
 export function contentDisposition(type: "inline" | "attachment", filename: string): string {
-  const clean = filename.replace(/[\u0000-\u001f\u007f"\\/]/g, "_").slice(0, 150) || "anhang";
+  const clean = filename.replace(/[\x00-\x1f\x7f"\\/]/g, "_").slice(0, 150) || "anhang";
   const fallback = clean.normalize("NFKD").replace(/[^\x20-\x7e]/g, "_");
   return `${type}; filename="${fallback}"; filename*=UTF-8''${encodeURIComponent(clean)}`;
 }

@@ -38,6 +38,9 @@ export default async function TicketPage(props: PageProps<"/tickets/[id]">) {
   const tasks = await sql`select k.*, a.name as assignee_name from ticket.tasks k left join ticket.agents a on a.email = k.assignee_email where k.ticket_id = ${ticketId} order by k.status, k.created_at`;
   const siblings = await sql`select id, subject, status, created_at from ticket.tickets where sender_email = ${t.sender_email} and id <> ${ticketId} and merged_into is null order by created_at desc limit 10`;
   const objects = await knownObjects();
+  // „Alle herunterladen“: je Mail ab zwei herunterladbaren Anhängen; fürs ganze Ticket, wenn sie auf mehrere Mails verteilt sind
+  const downloadable = atts.filter((a) => a.cls.kind !== "blocked");
+  const zipWholeTicket = new Set(downloadable.map((a) => String(a.message_id))).size > 1;
   const lastOutId = messages.filter((m) => m.direction === "out").reduce((mx, m) => Math.max(mx, Number(m.id)), 0) || null;
   const deputyForName = t.deputy_for ? (agents.find((a) => a.email === t.deputy_for)?.name ?? t.deputy_for) : null;
 
@@ -131,10 +134,10 @@ export default async function TicketPage(props: PageProps<"/tickets/[id]">) {
                 openTaskId={tasks.find((k) => k.status === "offen") ? Number(tasks.find((k) => k.status === "offen")!.id) : null} />
             ) : (
               <div className="space-y-3">
-                <p className="text-sm text-muted flex items-center gap-3">
+                <div className="text-sm text-muted flex items-center gap-3">
                   <span>{t.status === "wartet" ? "Ticket wartet auf die Antwort des Bewerbers. Seine Antwort holt es automatisch zurück." : `Ticket ist ${t.status}. Neue Mails des Absenders öffnen es automatisch wieder.`}</span>
                   {!t.merged_into && <form action={reopenAction.bind(null, ticketId)}><button className="badge bg-white border border-line text-navy hover:bg-canvas" data-testid="reopen">Wiedereröffnen</button></form>}
-                </p>
+                </div>
                 {actions.length > 0 && (
                   <ul className="text-sm space-y-1">
                     {actions.map((a) => (
@@ -149,7 +152,14 @@ export default async function TicketPage(props: PageProps<"/tickets/[id]">) {
 
           {/* Verlauf */}
           <section className="space-y-3">
-            <h2 className="font-semibold text-navy">Verlauf</h2>
+            <div className="flex flex-wrap items-center justify-between gap-2">
+              <h2 className="font-semibold text-navy">Verlauf</h2>
+              {zipWholeTicket && (
+                <a data-testid="attachments-zip-ticket" className="btn-ghost text-xs px-2.5 py-1" href={`/api/attachments/zip?ticket=${ticketId}`} title="Alle Anhänge dieses Tickets als ein ZIP-Archiv – gesperrte Dateien bleiben draußen">
+                  ⬇ Alle {downloadable.length} Anhänge herunterladen (ZIP)
+                </a>
+              )}
+            </div>
             {messages.map((m) => (
               <article key={m.id} className={`card p-4 ${m.direction === "out" ? "ml-10 border-navy/20 bg-navy/[0.02]" : "mr-10"}`}>
                 <header className="flex flex-wrap items-center gap-2 text-xs text-muted mb-2">
@@ -175,6 +185,11 @@ export default async function TicketPage(props: PageProps<"/tickets/[id]">) {
                         )}
                       </span>
                     ))}
+                    {downloadable.filter((a) => a.message_id === m.id).length > 1 && (
+                      <a data-testid="attachments-zip" className="btn-ghost text-xs px-2.5 py-1" href={`/api/attachments/zip?ticket=${ticketId}&message=${m.id}`} title="Alle Anhänge dieser Mail als ein ZIP-Archiv – gesperrte Dateien bleiben draußen">
+                        ⬇ Alle herunterladen (ZIP)
+                      </a>
+                    )}
                   </div>
                 )}
               </article>

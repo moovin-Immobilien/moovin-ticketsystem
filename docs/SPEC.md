@@ -118,6 +118,10 @@ Nicht eindeutig → keine Terminaktion, Rückfrage an den Bewerber.
   - Interne Notizen (nie an Bewerber, moovin oder KI) und Weitergabe an Kollegen mit Kommentar.
   - Bearbeitungssperre: Anzeige, wer das Ticket gerade offen hat; Warnung vor dem Senden, wenn inzwischen jemand geantwortet hat.
   - Zusammenführen zweier Tickets desselben Absenders; Verlauf bleibt vollständig.
+  - Anhänge an jeder Mail: „Ansehen“ (PDF, Bilder) und „Herunterladen“; ab zwei Anhängen „Alle herunterladen (ZIP)“. Sind die Anhänge
+    auf mehrere Mails verteilt, gibt es über dem Verlauf zusätzlich einen Knopf für alle Anhänge des Tickets (seit 08.12.2026).
+    Das Archiv enthält nur, was auch einzeln herunterladbar ist; gleiche Dateinamen werden durchnummeriert, das Dateidatum ist der
+    Eingang der Mail. Grenze: 500 Dateien bzw. 1 GB je Archiv, darüber bleibt der Einzel-Download.
 - **Abwesenheit** (Reiter in Mein Bereich): Zeitraum + Vertretung (AM selbst, Admin für alle). Neue und offene Tickets/Aufgaben gehen an die Vertretung,
   ohne Vertretung in den Allgemeinen Eingang. Danach bleiben sie bei der Vertretung; Tickets aus dem Allgemeinen Eingang gehen zurück an den AM.
 - **Suche** (Kopfzeile, gehört zu Alle Tickets) über alle Tickets (Name, Mailadresse, Objekt, Ticket-Nr.).
@@ -250,6 +254,12 @@ Bonität, Herkunft o. Ä.; unbekannte Werte verwirft der Server).
 - Datenbank: Die Schemas `ticket` und `mock_moovin` sind über die Supabase-API nicht erreichbar (keine Rechte für `anon`,
   `authenticated`, `service_role`). Zusätzlich ist Zeilensicherheit (RLS) für alle Tabellen an; eine Policy hat nur die
   App-Rolle `ticket_app` (Migration 014, seit 08.12.2026). Neue Tabellen: RLS und Policy in derselben Migration.
+- Anhänge ausliefern (`/api/attachments/…`): nur angemeldet. Der Dateityp wird am Inhalt erkannt, nicht an der Angabe des
+  Absenders; Programme, Archive, HTML/SVG, Office-Dateien mit Makros und Unbekanntes sind gesperrt – auch im ZIP-Archiv
+  („Alle herunterladen“). Gespeichert wird unter einem bereinigten Namen (keine Pfade, Steuer- oder unsichtbaren Zeichen), dessen
+  Endung zum erkannten Inhalt passt: Auf dem Rechner entscheidet die Endung, womit eine Datei geöffnet wird – „Rechnung.bat“ mit
+  PDF-Anfang wird deshalb zu „Rechnung.bat.pdf“ (seit 08.12.2026). Jeder Abruf steht im Audit-Log (`anhang_angesehen`,
+  `anhang_heruntergeladen`, `anhaenge_zip_heruntergeladen`, `anhang_gesperrt`).
 - Löschkonzept: geschlossene Tickets + Anhänge nach 6 Monaten löschen (analog Bewerberdaten), konfigurierbar.
 - Prompt-Injection: Mailinhalt ist Daten, nicht Anweisung. Werkzeuge sind an den Absender gebunden; Aktionen erst nach
   serverseitiger Prüfung; Claude kann keine Mail an andere Empfänger auslösen.
