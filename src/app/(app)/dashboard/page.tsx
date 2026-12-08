@@ -28,11 +28,11 @@ export default async function Dashboard() {
   const auto = await sql`select intent, count(*) as total, count(*) filter (where auto_handled) as auto
     from ticket.tickets where first_response_at is not null and created_at > now() - interval '30 days' and intent is not null and not is_test
     group by intent order by count(*) desc`;
-  const tasks = await sql`select coalesce(a.name, 'Allgemeiner Eingang') as name, count(*) filter (where k.status = 'offen') as offen,
+  const tasks = await sql`select coalesce(a.name, 'Eingang ohne AM') as name, count(*) filter (where k.status = 'offen') as offen,
       count(*) filter (where k.status = 'offen' and k.due_at < now()) as ueberfaellig
     from ticket.tasks k join ticket.tickets tt on tt.id = k.ticket_id and not tt.is_test left join ticket.agents a on a.email = k.assignee_email group by 1 having count(*) filter (where k.status = 'offen') > 0 order by 2 desc`;
   // Ticket-Intelligenz: offene Chancen (Stufe 1) je AM, Chancen älter als 2 h, Reaktionszeit Stufe 1, Chance → Zusage
-  const chances = await sql`select coalesce(a.name, 'Allgemeiner Eingang') as name,
+  const chances = await sql`select coalesce(a.name, 'Eingang ohne AM') as name,
       count(*) as offen, count(*) filter (where x.since < now() - interval '2 hours') as alt
     from (select t.assignee_email, t.chance_at as since from ticket.tickets t
             where t.priority = 1 and t.status in ('neu','in_bearbeitung','entwurf') and t.merged_into is null and not t.is_test
@@ -60,7 +60,7 @@ export default async function Dashboard() {
         <Kpi label="Offen" value={st.offen} />
         <Kpi label="Überfällig" value={st.ueberfaellig} warn={Number(st.ueberfaellig) > 0} />
         <Kpi label="Wartet auf Bewerber" value={st.wartet} />
-        <Kpi label="Allgemeiner Eingang" value={st.eingang} />
+        <Kpi label="Eingang ohne AM" value={st.eingang} />
         <Kpi label="Automatisch geschlossen (30 T.)" value={st.auto_geschlossen} />
         <Kpi label="Erste Antwort (Median, 30 T.)" value={min(rt.median)} />
         <Kpi label="Erste Antwort (90 %, 30 T.)" value={min(rt.p90)} />
