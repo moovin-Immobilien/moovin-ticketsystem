@@ -645,9 +645,9 @@ async function main() {
       assert(Number(a.id) === annaId && a.status === "entwurf" && a.reopened_at, `Anna: ${a.id} ${a.status}`);
     });
 
-    console.log("\n3 Allgemeiner Eingang");
+    console.log("\n3 Eingang ohne AM");
     let unknownId = 0;
-    await check("Unbekannter Absender landet im Allgemeinen Eingang mit Grund", async () => {
+    await check("Unbekannter Absender landet im Eingang ohne AM mit Grund", async () => {
       const t = await mailIn({ from: "max.mustermann@example.de", name: "Max Mustermann", subject: "Wohnung Stralauer Allee?", text: "Ist die Wohnung noch frei?" });
       unknownId = Number(t.id);
       assert(!t.assignee_email, `AM ${t.assignee_email}`);
@@ -841,7 +841,7 @@ async function main() {
       const n = await mailIn({ from: "tom.richter@example.com", name: "Tom Richter", subject: "Noch eine Frage", text: "Wie lange dauert die Prüfung meiner Unterlagen?" });
       assert(n.assignee_email === JONAS && n.deputy_for === LENA, JSON.stringify({ a: n.assignee_email, d: n.deputy_for }));
     });
-    await check("Ohne Vertretung → Allgemeiner Eingang; nach Rückkehr zurück an den AM", async () => {
+    await check("Ohne Vertretung → Eingang ohne AM; nach Rückkehr zurück an den AM", async () => {
       const today = new Intl.DateTimeFormat("en-CA", { timeZone: "Europe/Berlin" }).format(new Date());
       await sql`update ticket.agents set absent_from = ${today}, absent_until = ${today}, deputy_email = null where email = ${JONAS}`;
       const t = await mailIn({ from: "julia.becker@example.net", name: "Julia Becker", subject: "Noch was", text: "Wie ist der Stand?", });
@@ -890,7 +890,7 @@ async function main() {
       assert(rows.length > 0 && rows.every((r: string) => r.includes("Jonas")), `AM-Filter: ${rows.map((r: string) => r.slice(-30)).join(" | ")}`);
       await p.goto(`${BASE}/tickets?view=offen&am=pool`);
       const pool = await p.locator("tbody tr").allInnerTexts();
-      assert(pool.every((r: string) => r.includes("Allg. Eingang") || r.includes("Keine Tickets")), "Filter Allgemeiner Eingang");
+      assert(pool.every((r: string) => r.includes("ohne AM") || r.includes("Keine Tickets")), "Filter Eingang ohne AM");
     });
 
     console.log("\n12 Dashboard");
@@ -907,7 +907,7 @@ async function main() {
       const lnav = await nav(lena);
       assert(lnav.includes("Mein Bereich") && lnav.includes("Alle Tickets") && lnav.includes("Wissen"), lnav);
       assert(await lena.locator('[data-testid="admin-nav"]').count() === 0 && !/Testphase|Einstellungen|Testmail/.test(lnav), `AM sieht Verwaltung: ${lnav}`);
-      for (const [path, menu, title] of [["/mein", "Mein Bereich", "Mein Bereich"], ["/abwesenheit", "Mein Bereich", "Mein Bereich"], ["/eingang", "Allgemeiner Eingang", "Allgemeiner Eingang"],
+      for (const [path, menu, title] of [["/mein", "Mein Bereich", "Mein Bereich"], ["/abwesenheit", "Mein Bereich", "Mein Bereich"], ["/eingang", "Eingang ohne AM", "Eingang ohne AM"],
         ["/tickets", "Alle Tickets", "Alle Tickets"], ["/suche?q=x", "Alle Tickets", "Suche"], [`/tickets/${annaId}`, "Alle Tickets", ""], ["/wissen", "Wissen", "Wissen"],
         ["/dashboard", "Dashboard", "Dashboard"], ["/team", "Team", "Team"], ["/einstellungen", "Einstellungen", "Einstellungen"], ["/einstellungen/autonomie", "Einstellungen", "Einstellungen"],
         ["/simulieren", "Testphase", "Testphase"], ["/simulieren/bericht", "Testphase", "Testphase"], ["/audit", "Audit-Log", "Audit-Log"]] as const) {
@@ -1020,7 +1020,7 @@ async function main() {
       await lena.goto(`${BASE}/mein?tab=todo`);
       assert(await lena.locator(`[data-testid="row-${offId}"]`).count() === 1, "Ticket nicht in Zu erledigen");
     });
-    await check("Ohne moovin: Objekt eines nicht freigeschalteten AM → Allgemeiner Eingang mit Hinweis", async () => {
+    await check("Ohne moovin: Objekt eines nicht freigeschalteten AM → Eingang ohne AM mit Hinweis", async () => {
       const t = await mailIn({ from: "karl.test@example.com", name: "Karl Test", subject: "Exposé MV-TST002", text: "Ist ein Stellplatz dabei?" });
       assert(!t.assignee_email && /Ole Wenner/.test(t.routing_note ?? ""), JSON.stringify({ a: t.assignee_email, n: t.routing_note }));
       await lena.goto(`${BASE}/eingang`);
@@ -1119,7 +1119,7 @@ async function main() {
       const back = await mailIn({ from: "ole.bergmann@example.org", name: "Ole Bergmann", subject: `Re: Ihre Anfrage [#T-${ole.id}]`, text: "Jetzt bin ich wieder da – ich suche eine 2-Zimmer-Wohnung in Hamburg, haben Sie etwas für mich?" });
       assert(Number(back.id) === Number(ole.id) && back.status === "entwurf" && !back.auto_closed, JSON.stringify({ id: back.id, s: back.status, a: back.auto_closed }));
     });
-    await check("Interne Mails: Weiterleitung eines Kollegen → Ticket des Interessenten (unverifiziert, Notiz); interne Mail ohne Weiterleitung → Allgemeiner Eingang, nicht geschlossen", async () => {
+    await check("Interne Mails: Weiterleitung eines Kollegen → Ticket des Interessenten (unverifiziert, Notiz); interne Mail ohne Weiterleitung → Eingang ohne AM, nicht geschlossen", async () => {
       const msgBefore = Number((await sql`select coalesce(max(id),0) as m from ticket.messages`)[0].m);
       await postBrevo([brevoItem({ from: "lena.hoffmann@moovin.de", name: "Lena Hoffmann", subject: "WG: Stand meiner Bewerbung", text: "Bitte übernehmen, kam direkt an mich.\n\nVon: Sarah Klein <sarah.klein@example.org>\nGesendet: Montag, 30. November 2026 08:00\nAn: Lena Hoffmann <lena.hoffmann@moovin.de>\nBetreff: Stand meiner Bewerbung\n\nGuten Tag,\n\nwie ist der Stand meiner Bewerbung?\n\nSarah Klein" })]);
       // Die Original-Mail wird zur Nachricht des Interessenten (neuer Absender, Betreff ohne WG:, Kopfblock entfernt) – hier im offenen Thread von Sarah
@@ -1130,13 +1130,13 @@ async function main() {
       assert(t.sender_email === "sarah.klein@example.org" && t.intent !== "intern_system" && !t.auto_closed && t.status !== "geschlossen", JSON.stringify({ s: t.sender_email, i: t.intent, a: t.auto_closed }));
       assert((await sql`select 1 from ticket.audit_log where ticket_id = ${t.id} and kind = 'mail_in' and (detail->>'verified')::boolean = false and detail->>'forwarded_by' = 'lena.hoffmann@moovin.de'`).length, "Weiterleitung nicht als unverifiziert im Audit");
       assert((await sql`select 1 from ticket.notes where ticket_id = ${t.id} and kind = 'system' and text like 'Weitergeleitet von lena.hoffmann@moovin.de%' and text like '%Bitte übernehmen%'`).length, "Notiz fehlt");
-      // Interne Mail ohne weitergeleiteten Kopf: kein Entwurf, nicht geschlossen, Allgemeiner Eingang mit Hinweis
+      // Interne Mail ohne weitergeleiteten Kopf: kein Entwurf, nicht geschlossen, Eingang ohne AM mit Hinweis
       const before = Number((await sql`select coalesce(max(id),0) as m from ticket.tickets`)[0].m);
       await postBrevo([brevoItem({ from: "jonas.weber@moovin.de", name: "Jonas Weber", subject: "Kurze Frage", text: "Hallo Team, wer betreut die Teststraße?" })]);
       const [i] = await until(async () => { const r = await sql`select * from ticket.tickets where id > ${before} and sender_email = 'jonas.weber@moovin.de' and status <> 'neu'`; return r.length ? r : null; });
       assert(i.intent === "intern_system" && i.status !== "geschlossen" && !i.auto_closed && i.needs_human && !i.assignee_email && /Interne/.test(i.routing_note ?? ""), JSON.stringify({ i: i.intent, s: i.status, n: i.needs_human, r: i.routing_note }));
       await lena.goto(`${BASE}/eingang`);
-      assert(await lena.locator(`[data-testid="eingang-${i.id}"]`).count() === 1, "nicht im Allgemeinen Eingang");
+      assert(await lena.locator(`[data-testid="eingang-${i.id}"]`).count() === 1, "nicht im Eingang ohne AM");
       await sql`update ticket.tickets set status = 'geschlossen', closed_at = now() where id = ${i.id}`;
     });
     let chanceId = 0;
