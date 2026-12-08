@@ -18,7 +18,7 @@ export default async function AppLayout({ children }: LayoutProps<"/">) {
   // Hauptmenü: „Arbeiten“ für alle, „Verwaltung“ nur für Admins (Seitenüberschrift = Menüname)
   const nav: NavItem[] = [
     { href: "/mein", label: "Mein Bereich" },
-    { href: "/eingang", label: "Allgemeiner Eingang", count: Number(c.eingang) },
+    { href: "/eingang", label: "Eingang ohne AM", count: Number(c.eingang) },
     { href: "/tickets", label: "Alle Tickets" },
     { href: "/wissen", label: "Wissen" },
   ];

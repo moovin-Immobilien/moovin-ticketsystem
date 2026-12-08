@@ -18,7 +18,7 @@ export default async function ObjekteAms(props: PageProps<"/einstellungen/objekt
     <div className="space-y-6" data-testid="objekte">
       <section className="card overflow-hidden" data-testid="crm-ams">
         <div className="px-5 pt-4 pb-2"><h2 className="font-semibold text-navy">AMs laut CRM</h2>
-          <p className="text-xs text-muted">Tickets gehen nur an AMs, die im Ticketsystem freigeschaltet sind; die übrigen landen mit Hinweis im Allgemeinen Eingang.</p></div>
+          <p className="text-xs text-muted">Tickets gehen nur an AMs, die im Ticketsystem freigeschaltet sind; die übrigen landen mit Hinweis im Eingang ohne AM.</p></div>
         <table className="w-full text-sm">
           <thead className="bg-canvas text-left text-xs uppercase tracking-wide text-muted">
             <tr><th className="px-4 py-2">AM (CRM)</th><th className="px-4 py-2">Adresse</th><th className="px-4 py-2">in Vermarktung</th><th className="px-4 py-2">Objekte</th><th className="px-4 py-2">Ticketsystem</th></tr>

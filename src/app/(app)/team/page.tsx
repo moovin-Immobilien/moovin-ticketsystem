@@ -50,7 +50,7 @@ export default async function Team() {
                     <input type="date" name="from" defaultValue={a.af ?? ""} className="input w-36" />
                     <input type="date" name="until" defaultValue={a.au ?? ""} className="input w-36" />
                     <select name="deputy" defaultValue={a.deputy_email ?? ""} className="input w-40">
-                      <option value="">Allgemeiner Eingang</option>
+                      <option value="">Eingang ohne AM</option>
                       {actives.filter((x) => x.email !== a.email).map((x) => <option key={x.email} value={x.email}>{x.name}</option>)}
                     </select>
                     <button className="btn-ghost">OK</button>

@@ -19,7 +19,7 @@ export default async function TicketsPage(props: PageProps<"/tickets">) {
   const agent = await requireAgent();
   const moovinOn = await moovinEnabled();
   const sp = await props.searchParams;
-  // „Allgemeiner Eingang“ hat einen eigenen Menüpunkt – alte Links auf die Ansicht dorthin
+  // „Eingang ohne AM“ hat einen eigenen Menüpunkt – alte Links auf die Ansicht dorthin
   if (sp.view === "pool") redirect("/eingang");
   const view = (VIEWS.some((v) => v.key === sp.view) ? sp.view : "offen") as (typeof VIEWS)[number]["key"];
   const email = typeof sp.email === "string" ? sp.email.toLowerCase().trim() : "";
@@ -60,11 +60,11 @@ export default async function TicketsPage(props: PageProps<"/tickets">) {
            count(*) filter (where t.first_response_at is not null and t.created_at > now() - interval '7 days') as answered7,
            percentile_cont(0.5) within group (order by extract(epoch from (t.first_response_at - t.created_at))/60) filter (where t.first_response_at is not null) as median_min
     from ticket.tickets t where ${visible} and not t.is_test ${byEmail} ${byAm}`;
-  const scope = [am === "pool" ? "Allg. Eingang" : am ? (agents.find((a) => a.email === am)?.name ?? am) : "", email].filter(Boolean).join(" · ");
+  const scope = [am === "pool" ? "ohne AM" : am ? (agents.find((a) => a.email === am)?.name ?? am) : "", email].filter(Boolean).join(" · ");
 
   return (
     <div className="space-y-5">
-      <PageHeader title="Alle Tickets" sub="Alle Tickets des Teams – Ansicht wählen, nach AM oder Mailadresse filtern." />
+      <PageHeader title="Alle Tickets" sub="Nachschlagen und Überblick – alle Tickets des Teams, nach AM oder Mailadresse filterbar." />
       <div className="grid grid-cols-2 md:grid-cols-4 gap-3">
         <Kpi testId="kpi-offen" label={`Offen${showTests ? " (inkl. TEST)" : ""}`} value={counts.offen} />
         <Kpi testId="kpi-ueberfaellig" label={`Überfällig${showTests ? " (inkl. TEST)" : ""}`} value={counts.ueberfaellig} warn={Number(counts.ueberfaellig) > 0} />
@@ -81,7 +81,7 @@ export default async function TicketsPage(props: PageProps<"/tickets">) {
           <input type="hidden" name="view" value={view} />
           <select name="am" defaultValue={am} className="input w-52" data-testid="am-filter" aria-label="Zuständiger AM">
             <option value="">Alle AMs</option>
-            <option value="pool">Allgemeiner Eingang</option>
+            <option value="pool">Eingang ohne AM</option>
             {agents.map((a) => <option key={a.email} value={a.email}>{a.email === agent.email ? `${a.name} (ich)` : a.name}</option>)}
           </select>
           <input name="email" defaultValue={email} placeholder="Nach Mailadresse filtern" className="input w-56" />
@@ -127,7 +127,7 @@ export default async function TicketsPage(props: PageProps<"/tickets">) {
                   <td className="px-4 py-3"><StatusBadge status={t.status} />{t.auto_handled && <div className="text-xs text-emerald-700 mt-1">automatisch</div>}</td>
                   <td className="px-4 py-3 whitespace-nowrap"><ConfidenceBar value={t.confidence} /></td>
                   <td className={`px-4 py-3 tabular-nums whitespace-nowrap ${overdue ? "text-pink font-semibold" : "text-muted"}`}>{["beantwortet", "geschlossen", "wartet"].includes(t.status) || !t.due_at ? "–" : fmtDateTime(t.due_at)}</td>
-                  <td className="px-4 py-3 text-muted whitespace-nowrap">{t.assignee_name ?? <span className="badge bg-slate-100 text-slate-600">Allg. Eingang</span>}</td>
+                  <td className="px-4 py-3 text-muted whitespace-nowrap">{t.assignee_name ?? <span className="badge bg-slate-100 text-slate-600">ohne AM</span>}</td>
                 </tr>
               );
             })}

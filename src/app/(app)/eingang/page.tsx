@@ -5,7 +5,7 @@ import { knownObjects } from "@/lib/objects";
 import { StatusBadge, IntentBadge, fmtDateTime, TestBadge, TaskText } from "@/components/ui";
 import { assignAction, taskDoneAction } from "../tickets/[id]/actions";
 
-/** Allgemeiner Eingang: alles ohne zuständigen AM. Zuordnung per Klick zu Objekt und/oder AM (Audit-Log). */
+/** Eingang ohne AM: alles ohne zuständigen AM. Zuordnung per Klick zu Objekt und/oder AM (Audit-Log). */
 export default async function Eingang() {
   const agent = await requireAgent();
   const tests = testSql(await showTestTickets(agent));
@@ -29,8 +29,8 @@ export default async function Eingang() {
   return (
     <div className="space-y-5">
       <div>
-        <h1 className="text-xl font-semibold text-navy">Allgemeiner Eingang</h1>
-        <p className="text-sm text-muted">Tickets ohne zuständigen AM. Objekt und/oder AM zuordnen – ohne AM-Auswahl übernimmt der AM laut CRM, sonst der AM, der das Objekt zuletzt betreut hat.</p>
+        <h1 className="text-xl font-semibold text-navy">Eingang ohne AM</h1>
+        <p className="text-sm text-muted">Tickets ohne zuständigen AM – zuordnen oder selbst beantworten. Ohne AM-Auswahl übernimmt der AM laut CRM, sonst der AM, der das Objekt zuletzt betreut hat.</p>
       </div>
       <datalist id="objects">{objects.map((o) => <option key={o.object_id} value={`${o.object_id} · ${o.object_title ?? ""}`} />)}</datalist>
 
@@ -40,7 +40,7 @@ export default async function Eingang() {
             <tr><th className="px-4 py-2.5">#</th><th className="px-4 py-2.5">Absender / Grund</th><th className="px-4 py-2.5">Anliegen</th><th className="px-4 py-2.5">Status</th><th className="px-4 py-2.5">Fällig</th><th className="px-4 py-2.5">Zuordnen</th></tr>
           </thead>
           <tbody>
-            {rows.length === 0 && <tr><td colSpan={6} className="px-4 py-10 text-center text-muted">Der Allgemeine Eingang ist leer.</td></tr>}
+            {rows.length === 0 && <tr><td colSpan={6} className="px-4 py-10 text-center text-muted">Der Eingang ohne AM ist leer.</td></tr>}
             {rows.map((t) => {
               const overdue = t.due_at && new Date(t.due_at) < new Date() && t.status !== "wartet";
               return (

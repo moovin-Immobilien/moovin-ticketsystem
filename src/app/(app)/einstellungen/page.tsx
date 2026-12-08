@@ -92,7 +92,7 @@ export default async function Anbindungen(props: PageProps<"/einstellungen">) {
             <p className="text-xs text-muted">Gespeichert wird nur ein Lese-Token, serverseitig. Ins CRM wird nichts geschrieben.</p>
           </form>
         )}
-        <p className="text-xs text-muted">Zuordnung der letzten 30 Tage: CRM per moovin-ID {Number(routing.crm_id)} · CRM per Adresse {Number(routing.crm_adresse)} · moovin {Number(routing.moovin)} · manuell {Number(routing.manuell)} · aktuell im Allgemeinen Eingang {Number(routing.pool)} · <Link href="/einstellungen/objekte" className="underline hover:text-navy">AMs laut CRM und Objektsuche →</Link></p>
+        <p className="text-xs text-muted">Zuordnung der letzten 30 Tage: CRM per moovin-ID {Number(routing.crm_id)} · CRM per Adresse {Number(routing.crm_adresse)} · moovin {Number(routing.moovin)} · manuell {Number(routing.manuell)} · aktuell im Eingang ohne AM {Number(routing.pool)} · <Link href="/einstellungen/objekte" className="underline hover:text-navy">AMs laut CRM und Objektsuche →</Link></p>
       </section>
 
     </div>

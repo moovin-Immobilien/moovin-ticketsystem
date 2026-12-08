@@ -40,7 +40,7 @@ export default async function Suche(props: PageProps<"/suche">) {
                   <td className="px-4 py-3"><IntentBadge intent={t.intent} /></td>
                   <td className="px-4 py-3"><StatusBadge status={t.status} />{t.merged_into && <div className="text-xs text-muted">→ T-{t.merged_into}</div>}</td>
                   <td className="px-4 py-3 text-muted whitespace-nowrap">{fmtDateTime(t.created_at)}</td>
-                  <td className="px-4 py-3 text-muted whitespace-nowrap">{t.assignee_name ?? "Allgemeiner Eingang"}</td>
+                  <td className="px-4 py-3 text-muted whitespace-nowrap">{t.assignee_name ?? "Eingang ohne AM"}</td>
                 </tr>
               ))}
             </tbody>

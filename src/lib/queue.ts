@@ -4,7 +4,7 @@ import { testSql } from "./auth";
 
 /**
  * „Vorheriges / Nächstes Ticket“ im Ticket: Die Liste ergibt sich aus dem Ticket selbst –
- * ohne AM → Allgemeiner Eingang, sonst „Zu erledigen“ des zuständigen AM (gleiche Reihenfolge wie dort).
+ * ohne AM → Eingang ohne AM, sonst „Zu erledigen“ des zuständigen AM (gleiche Reihenfolge wie dort).
  * Steht das Ticket nicht (mehr) in der Liste, z. B. direkt nach dem Senden, führt „Nächstes“ zum ersten offenen Ticket.
  */
 export type Neighbors = { label: string; prev: number | null; next: number | null; pos: number | null; total: number };
@@ -18,7 +18,7 @@ export async function ticketNeighbors(t: { id: number; assignee_email: string | 
     : await sql`select t.id from ticket.tickets t where t.assignee_email is null and t.status not in ('beantwortet','geschlossen') and t.merged_into is null and ${tests}
         order by case when t.due_at < now() then 0 else 1 end, t.due_at nulls last, t.created_at`;
   const ids = rows.map((r) => Number(r.id));
-  const label = t.assignee_email ? `Zu erledigen · ${t.assignee_name ?? t.assignee_email}` : "Allgemeiner Eingang";
+  const label = t.assignee_email ? `Zu erledigen · ${t.assignee_name ?? t.assignee_email}` : "Eingang ohne AM";
   const i = ids.indexOf(Number(t.id));
   if (i === -1) return { label, prev: null, next: ids[0] ?? null, pos: null, total: ids.length };
   return { label, prev: i > 0 ? ids[i - 1] : null, next: i < ids.length - 1 ? ids[i + 1] : null, pos: i + 1, total: ids.length };
