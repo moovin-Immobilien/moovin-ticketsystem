@@ -12,6 +12,8 @@ export type InboundMail = {
   references: string | null;
   authResults: string | null;
   attachments: InboundAttachment[];
+  /** Eingebettete Bilder (Signatur-Logos), die nicht als Anhang übernommen wurden – nur Typ und Größe, fürs Protokoll */
+  inlineSkipped?: { contentType: string; size: number }[];
 };
 
 type PostmarkHeader = { Name: string; Value: string };
@@ -70,8 +72,9 @@ type BrevoItem = {
   RawHtmlBody?: string | null;
   ExtractedMarkdownMessage?: string | null;
   Headers?: Record<string, string | string[]>;
-  Attachments?: { Name: string; ContentType: string; ContentLength: number; ContentID?: string; DownloadToken: string }[];
+  Attachments?: BrevoAttachment[];
 };
+type BrevoAttachment = { Name: string; ContentType: string; ContentLength: number; ContentID?: string | null; DownloadToken: string };
 
 function brevoHeader(h: Record<string, string | string[]> | undefined, name: string): string | null {
   if (!h) return null;
@@ -83,8 +86,26 @@ function brevoHeader(h: Record<string, string | string[]> | undefined, name: str
 
 const angle = (id: string | null | undefined) => (id ? (id.trim().startsWith("<") ? id.trim() : `<${id.trim()}>`) : null);
 
+// Eingebettetes Bild (Signatur-Logo, Icon) = Bild mit Content-ID, das im HTML der Mail per „cid:“ eingebunden UND klein ist.
+// Die Content-ID allein genügt nicht: Mailprogramme (u. a. Gmail) vergeben sie auch für ganz normale Anhänge – Fotos und Screenshots von Unterlagen
+// (Kontoauszug, Ausweis) gingen sonst verloren (T-227). Im Zweifel bleibt das Bild ein Anhang.
+const INLINE_IMAGE_MAX = 50 * 1024;
+
+function isInlineImage(a: BrevoAttachment, html: string): boolean {
+  if (!a.ContentID || !/^image\//i.test(a.ContentType ?? "")) return false;
+  const cid = a.ContentID.trim().replace(/^<|>$/g, "").toLowerCase();
+  if (!cid || !(a.ContentLength <= INLINE_IMAGE_MAX)) return false;
+  return html.includes(`cid:${cid}`);
+}
+
 export function parseBrevo(payload: { items?: BrevoItem[] }): InboundMail[] {
   return (payload.items ?? []).map((p) => {
+    // HTML für die cid-Suche: klein geschrieben, zusätzlich URL-dekodiert (manche Programme kodieren das @ in der Content-ID)
+    const rawHtml = (p.RawHtmlBody ?? "").toLowerCase();
+    let html = rawHtml;
+    try { html = `${rawHtml}\n${decodeURIComponent(rawHtml)}`; } catch { /* ungültige %-Folge: Rohfassung genügt */ }
+    const all = p.Attachments ?? [];
+    const inline = all.filter((a) => isInlineImage(a, html));
     const text = (p.RawTextBody && p.RawTextBody.trim()) || (p.RawHtmlBody ? htmlToText(p.RawHtmlBody) : "") || (p.ExtractedMarkdownMessage ?? "");
     const inbound = (p.Recipients?.[0]?.Address ?? p.To?.[0]?.Address ?? "").toLowerCase();
     return {
@@ -97,11 +118,19 @@ export function parseBrevo(payload: { items?: BrevoItem[] }): InboundMail[] {
       inReplyTo: brevoHeader(p.Headers, "In-Reply-To") ?? angle(p.InReplyTo),
       references: brevoHeader(p.Headers, "References"),
       authResults: brevoHeader(p.Headers, "Authentication-Results") ?? brevoHeader(p.Headers, "ARC-Authentication-Results"),
-      // Inline-Bilder (ContentID, z. B. Signatur-Logos) sind keine Unterlagen
-      attachments: (p.Attachments ?? []).filter((a) => !a.ContentID || !/^image\//i.test(a.ContentType))
+      // Eingebettete Signatur-Logos sind keine Unterlagen; alles andere wird übernommen
+      attachments: all.filter((a) => !inline.includes(a))
         .map((a) => ({ filename: a.Name, contentType: a.ContentType, contentBase64: "", size: a.ContentLength, downloadToken: a.DownloadToken })),
+      ...(inline.length ? { inlineSkipped: inline.map((a) => ({ contentType: a.ContentType, size: a.ContentLength })) } : {}),
     };
   });
+}
+
+const ANNOUNCES_ATTACHMENT = /\banhang|\banh[aä]nge|angeh[aä]ngt|anzuh[aä]ngen|\banbei\b|beigef[uü]gt|beiliegend|\banlage\b|hiermit (sende|schicke|[uü]bersende)|sende ich (ihnen|euch|dir)\b|\battach(ed|ment)|\benclosed\b/i;
+
+/** Kündigt die Mail einen Anhang an („anbei“, „im Anhang“, „hiermit sende ich …“)? Grob, nur für den Hinweis an die KI, wenn keiner angekommen ist. */
+export function announcesAttachment(text: string): boolean {
+  return ANNOUNCES_ATTACHMENT.test(text);
 }
 
 /** Entfernt zitierte Vorgänger-Mails grob, damit Claude nur die neue Nachricht sieht (Verlauf kommt separat). */
