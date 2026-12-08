@@ -174,6 +174,18 @@ export function matchObjects(text: string, objects: CrmObject[]): ObjectMatch {
   return { how, candidates: cands.slice(0, 10), amEmail, amName, object, note };
 }
 
+/**
+ * Erkennung mit Rückfall auf nicht mehr aktive Objekte (Abschluss im CRM z. B. „verloren“ oder älter als 60 Tage):
+ * Dort zählt nur eine moovin-ID in der Mail – sie ist eindeutig, der AM laut CRM bleibt zuständig (Livetest T-276).
+ * Adressen werden nur gegen aktive Objekte geprüft, weil dieselbe Adresse später neu vermarktet werden kann.
+ */
+export function matchWithInactive(text: string, active: CrmObject[], inactive: CrmObject[]): ObjectMatch {
+  const m = matchObjects(text, active);
+  if (m.how) return m;
+  const old = matchObjects(text, inactive);
+  return old.how === "moovin_id" ? old : m;
+}
+
 // ---------- AM-Name (CRM-Auswahlliste) → Mailadresse (CRM-Benutzer) ----------
 
 function normName(s: string) {
