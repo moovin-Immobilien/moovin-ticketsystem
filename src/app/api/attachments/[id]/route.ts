@@ -2,7 +2,7 @@ import { NextRequest, NextResponse } from "next/server";
 import { sql } from "@/lib/db";
 import { currentAgent, canSeeTicket } from "@/lib/auth";
 import { audit } from "@/lib/audit";
-import { classifyAttachment, contentDisposition } from "@/lib/attachments";
+import { classifyAttachment, contentDisposition, downloadName } from "@/lib/attachments";
 
 export const dynamic = "force-dynamic";
 
@@ -42,7 +42,7 @@ export async function GET(req: NextRequest, ctx: { params: Promise<{ id: string 
     headers: {
       "Content-Type": cls.mime,
       "Content-Length": String(bytes.byteLength),
-      "Content-Disposition": contentDisposition(inline ? "inline" : "attachment", row.filename),
+      "Content-Disposition": contentDisposition(inline ? "inline" : "attachment", downloadName(row.filename, cls)),
       "X-Content-Type-Options": "nosniff",
       "Cache-Control": "private, no-store",
       "Cross-Origin-Resource-Policy": "same-origin",
