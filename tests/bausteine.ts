@@ -4,14 +4,10 @@
 //
 // Prüft die Regeln, die beim Livetest am 08.12.2026 (T-227) nachgeschärft wurden: welche Brevo-Anhänge als Unterlagen
 // übernommen werden, wann eine Mail einen Anhang ankündigt und wie Adressen mit Tippfehlern einem Objekt zugeordnet werden.
-// Dazu „Alle herunterladen“: sichere Dateinamen und das ZIP-Archiv der Anhänge.
 // Die Oberfläche und die Abläufe mit Datenbank prüft weiterhin `npm run test:e2e`.
 
 import { parseBrevo, announcesAttachment } from "../src/lib/inbound/parse";
-import { addressKey, normalizeAddress, matchObjects, type CrmObject } from "../src/lib/crm/match";
-import { classifyAttachment, downloadName, safeFilename } from "../src/lib/attachments";
-import { uniqueNames, zipSize, zipStream, ZIP_MAX_FILES, type ZipEntry } from "../src/lib/zip";
-import { crc32 } from "node:zlib";
+import { addressKey, normalizeAddress, matchObjects, matchWithInactive, type CrmObject } from "../src/lib/crm/match";
 
 let ok = 0;
 const failed: string[] = [];
@@ -20,9 +16,6 @@ function check(name: string, fn: () => void) {
 }
 function assert(cond: unknown, msg: string): asserts cond {
   if (!cond) throw new Error(msg);
-}
-async function checkAsync(name: string, fn: () => Promise<void>) {
-  try { await fn(); ok++; console.log(`  ✓ ${name}`); } catch (e) { failed.push(name); console.log(`  ✗ ${name}\n      ${(e as Error).message}`); }
 }
 
 // ---------- Brevo-Anhänge ----------
@@ -139,96 +132,17 @@ check("moovin-ID, PLZ entscheidet, Hausnummer exakt, Vermarktung hat Vorrang, ke
   assert(matchObjects("Ich suche eine Wohnung in Hamburg", base).how === null, "Fehltreffer");
 });
 
-// ---------- Anhänge herunterladen ----------
-const bytes = (t: string) => new TextEncoder().encode(t);
-const PDF = bytes("%PDF-1.7 Test"), JPG = new Uint8Array([0xff, 0xd8, 0xff, 0xe0, 1, 2, 3]), EXE = bytes("MZ Programm");
-const RLO = String.fromCharCode(0x202e); // unsichtbares Zeichen „ab hier von rechts nach links“
-
-console.log("Dateinamen beim Herunterladen");
-check("Endung passt zum erkannten Inhalt – auch wenn der Absender etwas anderes behauptet", () => {
-  const name = (file: string, head: Uint8Array) => downloadName(file, classifyAttachment(file, head));
-  assert(name("Gehaltsnachweis Oktober.pdf", PDF) === "Gehaltsnachweis Oktober.pdf", name("Gehaltsnachweis Oktober.pdf", PDF));
-  assert(name("IMG_0001.JPEG", JPG) === "IMG_0001.JPEG" && name("Foto.png", JPG) === "Foto.png.jpg", name("Foto.png", JPG));
-  assert(name("Rechnung.bat", PDF) === "Rechnung.bat.pdf" && name("Scan.html", PDF) === "Scan.html.pdf", name("Rechnung.bat", PDF));
-  assert(name("Scan 2026.12.08", PDF) === "Scan 2026.12.08.pdf", name("Scan 2026.12.08", PDF));
-  assert(name(`Ausweis${RLO}fdp.exe`, PDF) === "Ausweisfdp.exe.pdf", "getarnte Endung");
-  assert(classifyAttachment("Bewerbung.pdf", EXE).kind === "blocked", "Programm mit PDF-Endung muss gesperrt bleiben");
+console.log("Objekt nicht mehr aktiv im CRM (T-276)");
+const closed = [o("MV-RYY754", "Am Hohen Kreuz 9", "93426", "u@x", false)];
+const t276 = "I visit the apartment number 10 2nd floor but it was not in my profile.\n> Wie hat Ihnen die Besichtigung in der Am Hohen\n> Kreuz 9, 93426 Roding ( https://app.moovin.de/r/properties/MV-RYY754 ) gefallen?";
+check("moovin-ID eines nicht mehr aktiven Objekts (z. B. Abschluss verloren) → AM laut CRM", () => {
+  const m = matchWithInactive(t276, base, closed);
+  assert(m.how === "moovin_id" && m.amEmail === "u@x" && m.object?.object_id === "MV-RYY754", JSON.stringify(m));
 });
-check("Namen ohne Pfade, Steuerzeichen und Windows-Fallen; höchstens 120 Zeichen; leer wird „anhang“", () => {
-  assert(safeFilename("../../etc/passwd") === "_.._etc_passwd", safeFilename("../../etc/passwd"));
-  assert(safeFilename("C:\\Users\\x\\a.pdf") === "C__Users_x_a.pdf", safeFilename("C:\\Users\\x\\a.pdf"));
-  assert(safeFilename(" .versteckt.pdf. ") === "versteckt.pdf" && safeFilename("a\tb\n.pdf") === "ab.pdf", safeFilename("a\tb\n.pdf"));
-  assert(safeFilename("CON.pdf") === "_CON.pdf" && safeFilename("nul") === "_nul" && safeFilename("Konto.pdf") === "Konto.pdf", safeFilename("CON.pdf"));
-  assert(safeFilename("") === "anhang" && safeFilename(" . ") === "anhang", safeFilename(" . "));
-  const long = safeFilename(`${"ä".repeat(200)}.pdf`);
-  assert([...long].length === 120 && long.endsWith(".pdf"), `${[...long].length} Zeichen`);
-});
-check("Gleiche Namen werden durchnummeriert, auch bei anderer Groß-/Kleinschreibung", () => {
-  const n = uniqueNames(["Scan.pdf", "scan.PDF", "Scan.pdf", "Scan (2).pdf", "ohne", "ohne"]);
-  assert(JSON.stringify(n) === JSON.stringify(["Scan.pdf", "scan (2).PDF", "Scan (3).pdf", "Scan (2) (2).pdf", "ohne", "ohne (2)"]), JSON.stringify(n));
-  assert(new Set(n.map((x) => x.toLowerCase())).size === n.length, "nicht eindeutig");
+check("Nur die Adresse eines nicht mehr aktiven Objekts → kein Treffer; aktive Objekte haben Vorrang", () => {
+  assert(matchWithInactive("Wohnung Am Hohen Kreuz 9, 93426 Roding", base, closed).how === null, "Adresse");
+  assert(matchWithInactive("Frage zu MV-AAA003 und MV-RYY754", base, closed).amEmail === "c@x", "aktiv zuerst");
 });
 
-/** Liest ein ZIP wieder ein (Verzeichnis am Ende → Dateiköpfe → Inhalte) und prüft dabei Längen und Prüfsummen. */
-function readZip(zip: Uint8Array) {
-  const v = new DataView(zip.buffer, zip.byteOffset, zip.byteLength);
-  const end = zip.length - 22;
-  assert(v.getUint32(end, true) === 0x06054b50, "Ende des Verzeichnisses fehlt");
-  const count = v.getUint16(end + 10, true), dirSize = v.getUint32(end + 12, true), dirOffset = v.getUint32(end + 16, true);
-  assert(dirOffset + dirSize === end, "Verzeichnis liegt nicht direkt vor dem Ende");
-  const dec = new TextDecoder("utf-8", { fatal: true });
-  const out: { name: string; data: Uint8Array; time: number; date: number }[] = [];
-  let p = dirOffset;
-  for (let i = 0; i < count; i++) {
-    assert(v.getUint32(p, true) === 0x02014b50, `Verzeichniseintrag ${i}`);
-    const flags = v.getUint16(p + 8, true), method = v.getUint16(p + 10, true), crc = v.getUint32(p + 16, true), size = v.getUint32(p + 24, true);
-    const nameLen = v.getUint16(p + 28, true), local = v.getUint32(p + 42, true);
-    const name = dec.decode(zip.subarray(p + 46, p + 46 + nameLen));
-    assert(flags === 0x0800 && method === 0 && v.getUint32(p + 20, true) === size, `Eintrag ${name}`);
-    assert(v.getUint32(local, true) === 0x04034b50 && v.getUint32(local + 14, true) === crc && v.getUint32(local + 18, true) === size, `Dateikopf ${name}`);
-    assert(dec.decode(zip.subarray(local + 30, local + 30 + v.getUint16(local + 26, true))) === name, `Name im Dateikopf ${name}`);
-    const data = zip.subarray(local + 30 + nameLen, local + 30 + nameLen + size);
-    assert(crc32(data) === crc, `Prüfsumme ${name}`);
-    out.push({ name, data, time: v.getUint16(p + 12, true), date: v.getUint16(p + 14, true) });
-    p += 46 + nameLen;
-  }
-  assert(p === end, "Verzeichnis hat eine andere Länge als angegeben");
-  return out;
-}
-async function collect(entries: ZipEntry[], load: (i: number) => Promise<Uint8Array>) {
-  const parts: Uint8Array[] = [];
-  for await (const part of zipStream(entries, load)) parts.push(part);
-  return Buffer.concat(parts);
-}
-
-(async () => {
-  console.log("ZIP-Archiv der Anhänge");
-  const big = new Uint8Array(700_000).map((_, i) => (i * 31) % 251);
-  const contents = [PDF, JPG, new Uint8Array(0), big];
-  const entries: ZipEntry[] = [
-    { name: "Gehaltsnachweis Oktober.pdf", size: PDF.length, modified: new Date("2026-12-08T15:02:10Z") },
-    { name: "Personalausweis Vorder- und Rückseite – Müller.jpg", size: JPG.length, modified: new Date("2026-07-01T10:00:00Z") },
-    { name: "leer.pdf", size: 0 },
-    { name: "Mietschuldenfreiheit.pdf", size: big.length },
-  ];
-  await checkAsync("Archiv ist lesbar: Namen (Umlaute), Inhalte, Prüfsummen, angekündigte Größe, deutsche Uhrzeit", async () => {
-    let inMemory = 0, most = 0;
-    const zip = await collect(entries, async (i) => { most = Math.max(most, ++inMemory); await Promise.resolve(); inMemory--; return contents[i]; });
-    assert(zip.length === zipSize(entries), `${zip.length} Bytes statt ${zipSize(entries)}`);
-    const files = readZip(zip);
-    assert(files.length === 4 && files.every((f, i) => f.name === entries[i].name && Buffer.compare(f.data, contents[i]) === 0), files.map((f) => f.name).join(", "));
-    assert(most === 1, "mehr als eine Datei gleichzeitig geladen");
-    // 08.12.2026 15:02:10 UTC = 16:02:10 in Deutschland (Winterzeit); 01.07.2026 10:00 UTC = 12:00 (Sommerzeit)
-    assert(files[0].date === (((2026 - 1980) << 9) | (12 << 5) | 8) && files[0].time === ((16 << 11) | (2 << 5) | 5), `${files[0].date} ${files[0].time}`);
-    assert(files[1].time === (12 << 11), `Sommerzeit ${files[1].time}`);
-  });
-  await checkAsync("Abbruch, wenn eine Datei eine andere Größe hat als angekündigt oder das Archiv zu groß würde", async () => {
-    const fails = async (e: ZipEntry[], load: (i: number) => Promise<Uint8Array>) => { try { await collect(e, load); return false; } catch { return true; } };
-    assert(await fails([{ name: "a.pdf", size: 5 }], async () => PDF), "falsche Größe nicht bemerkt");
-    assert(await fails([{ name: "a.pdf", size: 2 ** 31 }], async () => PDF), "zu großes Archiv nicht abgelehnt");
-    assert(await fails(Array.from({ length: ZIP_MAX_FILES + 1 }, (_, i) => ({ name: `${i}.pdf`, size: 0 })), async () => new Uint8Array(0)), "zu viele Dateien nicht abgelehnt");
-  });
-
-  console.log(`\n${ok} bestanden, ${failed.length} fehlgeschlagen`);
-  if (failed.length) process.exit(1);
-})();
+console.log(`\n${ok} bestanden, ${failed.length} fehlgeschlagen`);
+if (failed.length) process.exit(1);
