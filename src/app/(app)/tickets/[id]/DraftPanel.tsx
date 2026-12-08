@@ -1,10 +1,10 @@
 "use client";
 import { useState, useTransition } from "react";
-import { sendAction, regenerateAction, closeAction } from "./actions";
+import { sendAction, regenerateAction, closeAction, manualDraftAction } from "./actions";
 
 type Action = { id: number; label: string; status: string; blocked_reason: string | null; type: string };
 
-export function DraftPanel(props: { ticketId: number; draftId: number | null; draftText: string; actions: Action[]; recipient: string; editable: boolean; awaitsReply?: boolean; lastOutId?: number | null; openTaskId?: number | null }) {
+export function DraftPanel(props: { ticketId: number; draftId: number | null; draftText: string; actions: Action[]; recipient: string; editable: boolean; ticketOpen?: boolean; awaitsReply?: boolean; lastOutId?: number | null; openTaskId?: number | null }) {
   const [text, setText] = useState(props.draftText);
   const [selected, setSelected] = useState<number[]>(props.actions.filter((a) => a.status === "vorgeschlagen").map((a) => a.id));
   const [msg, setMsg] = useState<{ ok: boolean; text: string } | null>(null);
@@ -24,9 +24,15 @@ export function DraftPanel(props: { ticketId: number; draftId: number | null; dr
   const hasPlaceholder = /\[AM:/.test(text);
 
   if (!props.editable || !props.draftId) {
+    // Offenes Ticket ohne offenen Entwurf (z. B. nach „Wiedereröffnen“, T-295): KI-Entwurf, selbst schreiben oder ohne Antwort schließen.
+    // Geschlossene Tickets rufen das Panel ohne Empfänger auf – dort nur „Neuen KI-Entwurf erstellen“.
     return (
-      <div className="flex gap-2">
-        <button className="btn-ghost" disabled={pending} onClick={() => start(async () => { await regenerateAction(props.ticketId); })}>{pending ? "KI arbeitet …" : "Neuen KI-Entwurf erstellen"}</button>
+      <div className="flex flex-wrap gap-2" data-testid="no-draft-actions">
+        <button className="btn-ghost" disabled={pending} onClick={() => start(async () => { await regenerateAction(props.ticketId); })}>{pending ? "Bitte warten …" : "Neuen KI-Entwurf erstellen"}</button>
+        {(props.ticketOpen ?? !!props.recipient) && <>
+          <button className="btn-ghost" disabled={pending} data-testid="manual-draft" onClick={() => start(async () => { await manualDraftAction(props.ticketId); })}>Selbst antworten</button>
+          <button className="btn-ghost" disabled={pending} onClick={() => { if (confirm("Ticket ohne Antwort schließen?")) start(async () => { await closeAction(props.ticketId); }); }}>Ohne Antwort schließen</button>
+        </>}
       </div>
     );
   }
