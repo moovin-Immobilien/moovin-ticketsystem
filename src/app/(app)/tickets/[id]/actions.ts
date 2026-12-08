@@ -34,6 +34,20 @@ export async function regenerateAction(ticketId: number) {
   revalidatePath(`/tickets/${ticketId}`);
 }
 
+/**
+ * Offenes Ticket ohne offenen Entwurf (z. B. nach „Wiedereröffnen“, T-295): leeren Entwurf anlegen, damit der AM selbst schreiben
+ * und senden kann. model „manuell“ und leere Analyse – zählt nicht in die Autonomie-Quote.
+ */
+export async function manualDraftAction(ticketId: number) {
+  const agent = await guard(ticketId);
+  const [open] = await sql`select id from ticket.drafts where ticket_id = ${ticketId} and status = 'offen' limit 1`;
+  if (open) { revalidatePath(`/tickets/${ticketId}`); return; }
+  const [lastIn] = await sql`select id from ticket.messages where ticket_id = ${ticketId} and direction = 'in' order by created_at desc limit 1`;
+  await sql`insert into ticket.drafts (ticket_id, in_message_id, model, body_text) values (${ticketId}, ${lastIn?.id ?? null}, 'manuell', '')`;
+  await audit(`am:${agent.email}`, "ticket", { event: "eigene_antwort_begonnen" }, ticketId);
+  revalidatePath(`/tickets/${ticketId}`);
+}
+
 export async function closeAction(ticketId: number) {
   const agent = await guard(ticketId);
   await closeTicket(ticketId, `am:${agent.email}`);
