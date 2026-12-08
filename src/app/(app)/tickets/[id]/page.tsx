@@ -24,7 +24,7 @@ export default async function TicketPage(props: PageProps<"/tickets/[id]">) {
   const [t] = await sql`select t.*, a.name as assignee_name from ticket.tickets t left join ticket.agents a on a.email = t.assignee_email where t.id = ${ticketId}`;
   if (!t || !(await canSeeTicket(agent, t as never))) notFound();
   await logForeignView(agent, ticketId, t.assignee_email);
-  // Vorheriges/Nächstes Ticket in der Liste, zu der das Ticket gehört (Zu erledigen des AM bzw. Allgemeiner Eingang)
+  // Vorheriges/Nächstes Ticket in der Liste, zu der das Ticket gehört (Zu erledigen des AM bzw. Eingang ohne AM)
   const nav = await ticketNeighbors({ id: ticketId, assignee_email: t.assignee_email, assignee_name: t.assignee_name }, await showTestTickets(agent));
 
   const messages = await sql`select * from ticket.messages where ticket_id = ${ticketId} order by created_at asc`;
@@ -85,7 +85,7 @@ export default async function TicketPage(props: PageProps<"/tickets/[id]">) {
         <div className="flex flex-col items-end gap-2 text-sm">
           <div className="flex items-center gap-2">
             <span className="text-muted">AM:</span>
-            <span className="font-medium whitespace-nowrap" data-testid="assignee">{t.assignee_name ?? "Allgemeiner Eingang"}</span>
+            <span className="font-medium whitespace-nowrap" data-testid="assignee">{t.assignee_name ?? "Eingang ohne AM"}</span>
             {deputyForName && <span className="badge bg-slate-100 text-slate-600">Vertretung für {deputyForName}</span>}
             {t.assignee_email !== agent.email && (
               <form action={takeOverAction.bind(null, ticketId)}><button className="btn-ghost">Übernehmen</button></form>
@@ -243,7 +243,7 @@ export default async function TicketPage(props: PageProps<"/tickets/[id]">) {
                   <form action={taskDoneAction.bind(null, Number(k.id), k.status !== "erledigt")}>
                     <button title={k.status === "erledigt" ? "Wieder öffnen" : "Abhaken"} className={`mt-0.5 h-4 w-4 rounded border ${k.status === "erledigt" ? "bg-emerald-500 border-emerald-500" : "border-line bg-white"}`} />
                   </form>
-                  <div className={k.status === "erledigt" ? "line-through text-muted" : ""}><TaskText text={k.text} /><div className="text-xs text-muted">{k.assignee_name ?? "Allgemeiner Eingang"}</div></div>
+                  <div className={k.status === "erledigt" ? "line-through text-muted" : ""}><TaskText text={k.text} /><div className="text-xs text-muted">{k.assignee_name ?? "Eingang ohne AM"}</div></div>
                 </div>
               ))}
             </section>
