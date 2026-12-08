@@ -7,7 +7,7 @@
 // Die Oberfläche und die Abläufe mit Datenbank prüft weiterhin `npm run test:e2e`.
 
 import { parseBrevo, announcesAttachment } from "../src/lib/inbound/parse";
-import { addressKey, normalizeAddress, matchObjects, type CrmObject } from "../src/lib/crm/match";
+import { addressKey, normalizeAddress, matchObjects, matchWithInactive, type CrmObject } from "../src/lib/crm/match";
 
 let ok = 0;
 const failed: string[] = [];
@@ -130,6 +130,18 @@ check("moovin-ID, PLZ entscheidet, Hausnummer exakt, Vermarktung hat Vorrang, ke
   assert(matchObjects("Hauptstraße 49 in Berlin", base).object?.object_id === "MV-AAA003", "Hausnummer 49 ≠ 4");
   assert(matchObjects("Ringweg 1", base).amEmail === "d@x", "Vermarktung hat Vorrang");
   assert(matchObjects("Ich suche eine Wohnung in Hamburg", base).how === null, "Fehltreffer");
+});
+
+console.log("Objekt nicht mehr aktiv im CRM (T-276)");
+const closed = [o("MV-RYY754", "Am Hohen Kreuz 9", "93426", "u@x", false)];
+const t276 = "I visit the apartment number 10 2nd floor but it was not in my profile.\n> Wie hat Ihnen die Besichtigung in der Am Hohen\n> Kreuz 9, 93426 Roding ( https://app.moovin.de/r/properties/MV-RYY754 ) gefallen?";
+check("moovin-ID eines nicht mehr aktiven Objekts (z. B. Abschluss verloren) → AM laut CRM", () => {
+  const m = matchWithInactive(t276, base, closed);
+  assert(m.how === "moovin_id" && m.amEmail === "u@x" && m.object?.object_id === "MV-RYY754", JSON.stringify(m));
+});
+check("Nur die Adresse eines nicht mehr aktiven Objekts → kein Treffer; aktive Objekte haben Vorrang", () => {
+  assert(matchWithInactive("Wohnung Am Hohen Kreuz 9, 93426 Roding", base, closed).how === null, "Adresse");
+  assert(matchWithInactive("Frage zu MV-AAA003 und MV-RYY754", base, closed).amEmail === "c@x", "aktiv zuerst");
 });
 
 console.log(`\n${ok} bestanden, ${failed.length} fehlgeschlagen`);
