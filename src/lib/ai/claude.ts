@@ -4,6 +4,7 @@ import { env } from "../env";
 import { sql } from "../db";
 import { SYSTEM_PROMPT, OUTPUT_SCHEMA } from "./prompt";
 import type { AgentInput, AgentOutput, AgentResult } from "./types";
+import { announcesAttachment } from "../inbound/parse";
 
 const TOOLS: Anthropic.Tool[] = [
   {
@@ -27,6 +28,10 @@ function berlinNow() {
   return new Intl.DateTimeFormat("de-DE", { timeZone: "Europe/Berlin", dateStyle: "full", timeStyle: "short" }).format(new Date());
 }
 
+// Die Mail kündigt einen Anhang an, angekommen ist keiner (T-227): Ob er vergessen wurde oder unterwegs verloren ging, weiß das System nicht.
+const MISSING_ATTACHMENT = "keine angekommen – die Mail kündigt aber einen Anhang an. Behaupte nicht, der Mail sei nichts beigefügt gewesen (das ist nicht bekannt). " +
+  "Schreibe „Bei uns ist leider kein Anhang angekommen.“, bitte wie üblich um den Upload im moovin Profil und setze needs_human = true mit dem Grund „Angekündigter Anhang ist nicht angekommen“.";
+
 function buildUserMessage(i: AgentInput): string {
   const hist = i.history.slice(-6).map((h) => `[${h.direction === "in" ? "Bewerber" : "moovin"} · ${h.at}]\n${h.text.slice(0, 2000)}`).join("\n\n");
   return [
@@ -35,7 +40,7 @@ function buildUserMessage(i: AgentInput): string {
     i.moovinOff ? "moovin-Anbindung: aus (Livetest) – keine Bewerbungsdaten, Aktionen werden Aufgaben für den AM" : `Absender in moovin bekannt: ${i.context ? "ja" : "nein"}`,
     i.crmObject ? `Objekt laut CRM (aus der Mail erkannt): ${i.crmObject.title ?? i.crmObject.object_id} (${i.crmObject.object_id})` : "",
     `Absender verifiziert (DKIM/DMARC): ${i.senderVerified ? "ja" : "nein"}`,
-    `Anhänge: ${i.attachments.length ? i.attachments.map((a) => `${a.filename} (${a.contentType})`).join(", ") : "keine"}`,
+    `Anhänge: ${i.attachments.length ? i.attachments.map((a) => `${a.filename} (${a.contentType})`).join(", ") : announcesAttachment(`${i.subject}\n${i.newMessage}`) ? MISSING_ATTACHMENT : "keine"}`,
     hist ? `\nBisheriger Verlauf:\n<verlauf>\n${hist}\n</verlauf>` : "",
     `\nNeue Mail – Betreff: ${i.subject || "(leer)"}\n<email>\n${i.newMessage.slice(0, 8000)}\n</email>`,
     `\nErstelle Analyse und Antwortentwurf gemäß Vorgaben.`,

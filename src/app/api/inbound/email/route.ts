@@ -4,6 +4,7 @@ import { env } from "@/lib/env";
 import { parsePostmark, parseBrevo, type InboundMail } from "@/lib/inbound/parse";
 import { loadBrevoAttachments } from "@/lib/inbound/brevo";
 import { processInbound } from "@/lib/pipeline";
+import { audit } from "@/lib/audit";
 
 export const dynamic = "force-dynamic";
 export const maxDuration = 60;
@@ -44,7 +45,11 @@ export async function POST(req: NextRequest) {
     for (const raw of mails) {
       try {
         const { mail, failed } = raw.attachments.some((a) => a.downloadToken) ? await loadBrevoAttachments(raw) : { mail: raw, failed: [] };
-        await processInbound(mail, "webhook", failed.length ? [`Anhänge nicht geladen: ${failed.join("; ")}`] : []);
+        const res = await processInbound(mail, "webhook", failed.length ? [`Anhänge nicht geladen: ${failed.join("; ")}`] : []);
+        // Eingebettete Signatur-Logos, die nicht als Anhang übernommen wurden: mit Typ und Größe protokollieren, damit ein fehlender Anhang nachvollziehbar bleibt
+        if (!res.duplicate && mail.inlineSkipped?.length) {
+          await audit("webhook", "ticket", { event: "inline_bilder_ausgelassen", bilder: mail.inlineSkipped.slice(0, 20) }, res.ticketId);
+        }
       } catch (e) {
         console.error("inbound processing failed", e);
       }
