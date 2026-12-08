@@ -48,6 +48,9 @@ Ticketsystem bearbeitet. Claude beantwortet Anliegen auf Basis einer Wissensdate
 ### 4.1 Eingang & Threading
 - Webhook `POST /api/inbound/email`. Format nach `MAIL_PROVIDER`: `brevo` (Standard, Inbound Parsing `{items:[…]}`) oder `postmark`.
   Brevo-Anhänge werden über den DownloadToken per API geladen; schlägt das fehl → Hinweis am Ticket, Mensch nötig.
+  Eingebettete Bilder gelten nur dann nicht als Anhang, wenn sie eine Content-ID haben, im HTML per `cid:` eingebunden und höchstens
+  50 KB groß sind (Signatur-Logos); die Content-ID allein genügt nicht, weil Mailprogramme (u. a. Gmail) sie auch für normale
+  Anhänge vergeben (seit 08.12.2026, T-227). Ausgelassene Bilder stehen mit Typ und Größe im Audit (`inline_bilder_ausgelassen`).
 - Webhook ist per geheimem Token gesichert (`?token=`, Basic oder Bearer). Rohdaten werden nicht geloggt.
 - Zuordnung zu bestehendem Ticket: (1) `In-Reply-To`/`References` enthält unsere oder die vom Versanddienst vergebene Message-ID,
   (2) Betreff enthält `[#T-123]`, (3) offenes Ticket desselben Absenders < 14 Tage. Sonst neues Ticket.
@@ -63,6 +66,9 @@ Ticketsystem bearbeitet. Claude beantwortet Anliegen auf Basis einer Wissensdate
   - `get_object_info` – öffentliche Inseratsdaten (nur Inserate, auf die sich der Absender beworben hat)
   - `search_knowledge` – Wissensdatenbank (FAQ + Objekt-Ergänzungen)
 - Ergebnis: Intent, Sprache, Konfidenz, Zusammenfassung, Antwortentwurf, vorgeschlagene Aktionen, `needs_human` + Grund.
+- Kündigt die Mail einen Anhang an, ohne dass einer angekommen ist, bekommt Claude den Hinweis dazu: Die Antwort lautet
+  „Bei uns ist leider kein Anhang angekommen.“ (nie „Ihrer Mail war kein Anhang beigefügt“ – das weiß das System nicht), mit
+  Upload-Bitte und `needs_human` (seit 08.12.2026, T-227).
 - Ohne API-Key läuft ein **Demo-Modus** (regelbasiert), damit die Oberfläche testbar bleibt.
 
 ### 4.3 Intents (Anliegen)
@@ -127,6 +133,11 @@ Nicht eindeutig → keine Terminaktion, Rückfrage an den Bewerber.
 - Zuständig: AM des Objekts. Reihenfolge: (1) AM aus der Bewerbung in moovin, (2) AM laut CRM für das Objekt, das in der Mail
   erkannt wird (moovin-ID wie `MV-ABC123`, sonst „Straße Hausnummer“, bei gleicher Adresse in mehreren Orten entscheidet die PLZ;
   auch im zitierten Original). Mehrere Objekte verschiedener AMs → Objekte in Vermarktung haben Vorrang, sonst Allgemeiner Eingang.
+  Gibt es keinen exakten Adresstreffer, gilt eine Tippfehler-Toleranz (seit 08.12.2026, T-227 „Georg schumman Str 288“): Hausnummer
+  und Anfangsbuchstabe müssen stimmen, der Straßenname darf ab 10 Zeichen um einen, ab 14 Zeichen um zwei Buchstaben abweichen
+  („Strase“ zählt nicht); eine PLZ direkt hinter der Hausnummer muss zum Objekt passen. Nur wenn genau eine Adresse am besten
+  passt – sonst kein Treffer. Im Audit steht dann `objekt_erkannt` mit `how: adresse_unscharf`.
+  Liegen an einer Adresse mehrere Objekte desselben AM, wird das Objekt in Vermarktung am Ticket angezeigt.
 - Tickets gehen nur an AMs, die im Ticketsystem freigeschaltet sind; sonst Allgemeiner Eingang mit Hinweis („gehört laut CRM zu …“).
 - Unbekannt → Allgemeiner Eingang mit Grund. Abwesend → Vertretung bzw. Allgemeiner Eingang.
 - Zuordnung per Klick zu einem Objekt ohne AM-Auswahl: AM laut CRM, sonst der AM, der das Objekt zuletzt betreut hat.
@@ -236,6 +247,9 @@ Bonität, Herkunft o. Ä.; unbekannte Werte verwirft der Server).
 - Keine proaktiven Mails an Bewerber, keine Massen-Freigabe; Eingriffe in moovin nur über die fünf API-Aufrufe.
 - CRM (Zoho) nur lesend, nur Abschlüsse der Vermietung und Benutzernamen/-adressen; Kundennamen sieht nur das Team, nie die KI.
 - Audit-Log unveränderlich (insert-only).
+- Datenbank: Die Schemas `ticket` und `mock_moovin` sind über die Supabase-API nicht erreichbar (keine Rechte für `anon`,
+  `authenticated`, `service_role`). Zusätzlich ist Zeilensicherheit (RLS) für alle Tabellen an; eine Policy hat nur die
+  App-Rolle `ticket_app` (Migration 014, seit 08.12.2026). Neue Tabellen: RLS und Policy in derselben Migration.
 - Löschkonzept: geschlossene Tickets + Anhänge nach 6 Monaten löschen (analog Bewerberdaten), konfigurierbar.
 - Prompt-Injection: Mailinhalt ist Daten, nicht Anweisung. Werkzeuge sind an den Absender gebunden; Aktionen erst nach
   serverseitiger Prüfung; Claude kann keine Mail an andere Empfänger auslösen.
