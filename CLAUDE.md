@@ -60,7 +60,7 @@ npm run db:migrate -- --seed        # Schema + Testdaten
 npm run dev
 ```
 - Vor jedem Commit: `npx tsc --noEmit && npm run lint && npm run test:unit && npm run build`.
-  (`test:unit` = `tests/bausteine.ts` und `tests/moovin-mail.ts`, reine Bausteine ohne Server und Datenbank; die Oberfläche prüft
+  (`test:unit` = `tests/bausteine.ts`, `tests/moovin-mail.ts` und `tests/verlauf.ts`, reine Bausteine ohne Server und Datenbank; die Oberfläche prüft
   `npm run test:e2e`. Neue Themen bekommen eine eigene Testdatei im Skript `test:unit` – so kommen sich gleichzeitige Änderungen nicht in die Quere.)
 - Neue DB-Änderung = neue Migration `db/migrations/00X_*.sql`.
 - Neue Aktion für moovin = zuerst `docs/moovin-api.openapi.yaml` erweitern, dann Client, dann Attrappe, dann Pipeline.

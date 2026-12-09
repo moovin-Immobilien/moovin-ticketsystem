@@ -4,7 +4,8 @@ import { sql } from "@/lib/db";
 import { requireAgent, canSeeTicket } from "@/lib/auth";
 import { sendDraft, analyzeTicket, closeTicket, SendConflict } from "@/lib/pipeline";
 import { audit } from "@/lib/audit";
-import { addNote, mergeTickets, touchPresence, othersViewing, leavePresence, setTaskDone, completeOpenTask, effectiveAssignee, reopenTicket } from "@/lib/workflow";
+import { addNote, mergeTickets, touchPresence, othersViewing, leavePresence, setTaskDone, completeOpenTask, effectiveAssignee, reopenTicket, createTask } from "@/lib/workflow";
+import { zusage } from "@/lib/zusagen";
 
 async function guard(ticketId: number) {
   const agent = await requireAgent();
@@ -13,10 +14,21 @@ async function guard(ticketId: number) {
   return agent;
 }
 
-export async function sendAction(ticketId: number, draftId: number, text: string, actionIds: number[], opts: { awaitReply: boolean; knownLastMessageId: number | null; force?: boolean; taskDone?: boolean }) {
+export async function sendAction(ticketId: number, draftId: number, text: string, actionIds: number[], opts: { awaitReply: boolean; knownLastMessageId: number | null; force?: boolean; taskDone?: boolean; zusage?: string | null }) {
   const agent = await guard(ticketId);
   try {
     const r = await sendDraft({ ticketId, draftId, actor: `am:${agent.email}`, finalText: text, actionIds, awaitReply: opts.awaitReply, knownLastMessageId: opts.knownLastMessageId, force: opts.force });
+    // „Ich kümmere mich“ → Aufgabe für den zuständigen AM (ohne AM: für den Absender der Antwort); „In moovin erledigt“ → Notiz
+    const z = opts.zusage ? zusage(opts.zusage) : null;
+    if (z) {
+      if (z.gruppe === "kuemmern" && z.aufgabe) {
+        const [t] = await sql`select assignee_email from ticket.tickets where id = ${ticketId}`;
+        await createTask({ ticketId, type: "manuell", text: z.aufgabe, assignee: t?.assignee_email ?? agent.email, createdBy: `am:${agent.email}`, priority: 2 });
+      } else if (z.notiz) {
+        await addNote(ticketId, agent.email, z.notiz, "notiz");
+      }
+      await audit(`am:${agent.email}`, "ticket", { event: "zusage_in_antwort", zusage: z.key, gruppe: z.gruppe }, ticketId);
+    }
     // Häkchen „Aufgabe gleich als erledigt markieren“: der AM hat den moovin-Schritt schon gemacht
     const done = opts.taskDone ? await completeOpenTask(ticketId, `am:${agent.email}`) : null;
     revalidatePath(`/tickets/${ticketId}`);

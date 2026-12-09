@@ -26,6 +26,8 @@ export type AgentResult = {
   signals?: { type: string; evidence: string; deadline: string }[];
   /** Vom Server ergänzt, nicht vom Modell: erkannte automatische moovin-Mail, auf die der Absender antwortet (Kennung der Vorlage) */
   bezug?: string | null;
+  /** Vom Server ergänzt: Verlauf außerhalb des Tickets, den die KI bekommen hat (zitierte Mail, frühere Tickets, Inserat-Link, Folgemail) */
+  kontext?: { zitat: string | null; fruehere: number[]; inserat: string | null; folgemail: boolean };
 };
 
 export type AgentInput = {
