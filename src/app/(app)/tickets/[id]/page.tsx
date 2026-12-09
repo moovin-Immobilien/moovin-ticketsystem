@@ -8,6 +8,7 @@ import type { ApplicantContext } from "@/lib/moovin/types";
 import { StatusBadge, IntentBadge, ConfidenceBar, fmtLong, VerifiedBadge, TestBadge, TaskText } from "@/components/ui";
 import { DraftPanel } from "./DraftPanel";
 import { Presence } from "./Presence";
+import { KiFeedback } from "./KiFeedback";
 import { takeOverAction, assignAction, addNoteAction, handoverAction, mergeAction, reviewedAction, taskDoneAction, signalFeedbackAction, reopenAction } from "./actions";
 import { SIGNAL_INFO, type Signal } from "@/lib/signals";
 import { STAGE_LABEL, markClass } from "@/components/signals";
@@ -55,7 +56,7 @@ export default async function TicketPage(props: PageProps<"/tickets/[id]">) {
     try { ctx = await new MoovinClient(t.sender_email, ticketId).getApplicantContext(); } catch (e) { ctxError = (e as Error).message; }
   }
   const obj = t.object_id ? await crmObject(t.object_id) : null;
-  const ROUTING: Record<string, string> = { moovin: "aus moovin", crm_id: "CRM (moovin-ID in der Mail)", crm_adresse: "CRM (Adresse in der Mail)", manuell: "manuell zugeordnet" };
+  const ROUTING: Record<string, string> = { moovin: "aus moovin", crm_id: "CRM (moovin-ID in der Mail)", crm_adresse: "CRM (Adresse in der Mail)", manuell: "manuell zugeordnet", lead: "Eigentümer-/Geschäftsanfrage (Lead)" };
 
   const signals = (t.signals ?? []) as Signal[];
   const analysis = (draft?.analysis ?? {}) as { summary?: string; needs_human_reason?: string; toolCalls?: string[]; aiError?: string; awaits_reply?: boolean };
@@ -214,6 +215,7 @@ export default async function TicketPage(props: PageProps<"/tickets/[id]">) {
                 {!t.merged_into && <DraftPanel ticketId={ticketId} draftId={null} draftText="" actions={[]} recipient="" editable={false} />}
               </div>
             )}
+            <KiFeedback ticketId={ticketId} draftId={draft?.id ? Number(draft.id) : null} />
           </section>
 
           {/* 3. Übriger Verlauf, neueste zuerst */}
