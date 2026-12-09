@@ -10,7 +10,7 @@
     "db:migrate": "tsx scripts/migrate.ts",
     "typecheck": "tsc --noEmit",
     "api:check": "tsx scripts/api-check.ts",
-    "test:unit": "tsx tests/bausteine.ts",
+    "test:unit": "tsx tests/bausteine.ts && tsx tests/moovin-mail.ts",
     "test:e2e": "tsx tests/e2e.ts"
   },
   "dependencies": {
