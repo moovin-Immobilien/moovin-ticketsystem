@@ -24,6 +24,8 @@ export type AgentResult = {
   awaits_reply?: boolean;
   /** Ticket-Intelligenz: Hinweise aus dem Mailtext (feste Werte); der Server bestätigt sie und setzt die Stufe */
   signals?: { type: string; evidence: string; deadline: string }[];
+  /** Vom Server ergänzt, nicht vom Modell: erkannte automatische moovin-Mail, auf die der Absender antwortet (Kennung der Vorlage) */
+  bezug?: string | null;
 };
 
 export type AgentInput = {
