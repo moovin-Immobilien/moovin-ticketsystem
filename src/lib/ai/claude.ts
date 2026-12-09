@@ -6,6 +6,8 @@ import { SYSTEM_PROMPT, OUTPUT_SCHEMA } from "./prompt";
 import type { AgentInput, AgentOutput, AgentResult } from "./types";
 import { announcesAttachment } from "../inbound/parse";
 import { moovinMailOf, moovinMailHint, type MoovinMail } from "../inbound/moovin-mail";
+import { zitatHint, fruehereTicketsHint, folgemailHint } from "../inbound/zitat";
+import { kontextFor, type Kontext } from "./kontext";
 
 const TOOLS: Anthropic.Tool[] = [
   {
@@ -49,16 +51,21 @@ async function moovinMailFor(ticketId: number): Promise<MoovinMail | null> {
   }
 }
 
-function buildUserMessage(i: AgentInput, bezug: MoovinMail | null): string {
+function buildUserMessage(i: AgentInput, bezug: MoovinMail | null, k: Kontext): string {
   const hist = i.history.slice(-6).map((h) => `[${h.direction === "in" ? "Bewerber" : "moovin"} · ${h.at}]\n${h.text.slice(0, 2000)}`).join("\n\n");
+  const folge = folgemailHint(i.history);
   return [
     `Heute: ${berlinNow()} (Europe/Berlin)`,
     `Absender: ${i.senderName || "(ohne Namen)"} <${i.senderEmail}>`,
     i.moovinOff ? "moovin-Anbindung: aus (Livetest) – keine Bewerbungsdaten, Aktionen werden Aufgaben für den AM" : `Absender in moovin bekannt: ${i.context ? "ja" : "nein"}`,
     i.crmObject ? `Objekt laut CRM (aus der Mail erkannt): ${i.crmObject.title ?? i.crmObject.object_id} (${i.crmObject.object_id})` : "",
+    k.inserat ? `Inserat-Link (Objekt ${k.inserat.title ?? k.inserat.objectId}, online): ${k.inserat.url}` : "",
     `Absender verifiziert (DKIM/DMARC): ${i.senderVerified ? "ja" : "nein"}`,
     `Anhänge: ${i.attachments.length ? i.attachments.map((a) => `${a.filename} (${a.contentType})`).join(", ") : announcesAttachment(`${i.subject}\n${i.newMessage}`) ? MISSING_ATTACHMENT : "keine"}`,
+    folge,
     bezug ? `\n${moovinMailHint(bezug, !i.moovinOff)}` : "",
+    k.zitat ? `\n${zitatHint(k.zitat)}` : "",
+    k.fruehere.length ? `\n${fruehereTicketsHint(k.fruehere)}` : "",
     hist ? `\nBisheriger Verlauf:\n<verlauf>\n${hist}\n</verlauf>` : "",
     `\nNeue Mail – Betreff: ${i.subject || "(leer)"}\n<email>\n${i.newMessage.slice(0, 8000)}\n</email>`,
     `\nErstelle Analyse und Antwortentwurf gemäß Vorgaben.`,
@@ -87,7 +94,10 @@ export async function runClaudeAgent(i: AgentInput): Promise<AgentOutput> {
   const client = new Anthropic({ apiKey: env.anthropicKey() });
   const model = env.modelDraft();
   const bezug = await moovinMailFor(i.ticketId);
-  const messages: Anthropic.MessageParam[] = [{ role: "user", content: buildUserMessage(i, bezug) }];
+  const kontext = await kontextFor(i);
+  const messages: Anthropic.MessageParam[] = [{ role: "user", content: buildUserMessage(i, bezug, kontext) }];
+  // Nachvollziehbar an der Analyse des Entwurfs: was die KI an Verlauf außerhalb des Tickets bekommen hat
+  const kontextInfo = { zitat: kontext.zitat?.rolle ?? null, fruehere: kontext.fruehere.map((t) => t.id), inserat: kontext.inserat?.objectId ?? null, folgemail: i.history.some((h) => h.direction === "out") };
   const usage: Record<string, number> = { input_tokens: 0, output_tokens: 0, cache_read_input_tokens: 0, cache_creation_input_tokens: 0 };
   const toolCalls: string[] = [];
 
@@ -131,7 +141,7 @@ export async function runClaudeAgent(i: AgentInput): Promise<AgentOutput> {
     const text = res.content.filter((b): b is Anthropic.TextBlock => b.type === "text").map((b) => b.text).join("");
     try {
       const parsed = JSON.parse(text) as AgentResult;
-      return { result: { ...parsed, bezug: bezug?.key ?? null }, model, usage, toolCalls };
+      return { result: { ...parsed, bezug: bezug?.key ?? null, kontext: kontextInfo }, model, usage, toolCalls };
     } catch {
       // Abgeschnittene oder ungültige Ausgabe (z. B. stop_reason max_tokens): einmal neu anfordern
       if (res.stop_reason === "max_tokens" || turn < 5) {

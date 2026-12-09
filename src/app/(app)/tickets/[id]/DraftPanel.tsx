@@ -1,6 +1,7 @@
 "use client";
 import { useState, useTransition } from "react";
 import { sendAction, regenerateAction, closeAction, manualDraftAction } from "./actions";
+import { ZUSAGEN, zusage, applyZusage, type ZusageKey } from "@/lib/zusagen";
 
 type Action = { id: number; label: string; status: string; blocked_reason: string | null; type: string };
 
@@ -10,11 +11,29 @@ export function DraftPanel(props: { ticketId: number; draftId: number | null; dr
   const [msg, setMsg] = useState<{ ok: boolean; text: string } | null>(null);
   const [awaitReply, setAwaitReply] = useState(!!props.awaitsReply);
   const [taskDone, setTaskDone] = useState(false);
+  // „Ich kümmere mich“ / „In moovin erledigt“: Text und Häkchen vor der Wahl, damit „Rückgängig“ alles zurückholt
+  const [chosen, setChosen] = useState<{ key: ZusageKey; base: string; selectedBefore: number[] } | null>(null);
+  const chosenZusage = chosen ? zusage(chosen.key) : null;
   // Entsteht beim Senden eine Aufgabe für den AM (manuelle Aktion ausgewählt) oder gibt es schon eine offene? Dann das Häkchen anbieten
-  const taskAhead = !!props.openTaskId || props.actions.some((a) => selected.includes(a.id) && /^Aufgabe für den AM/.test(a.label));
+  const taskAhead = !!props.openTaskId || chosenZusage?.gruppe === "kuemmern" || props.actions.some((a) => selected.includes(a.id) && /^Aufgabe für den AM/.test(a.label));
+  const choose = (key: string) => {
+    if (!key) { undoChoice(); return; }
+    const base = chosen?.base ?? text;
+    const before = chosen?.selectedBefore ?? selected;
+    const z = zusage(key);
+    if (!z) return;
+    setText(applyZusage(base, z.key));
+    setChosen({ key: z.key, base, selectedBefore: before });
+    // „In moovin erledigt“: die passende vorgeschlagene Aufgabe ist damit erledigt
+    setSelected(z.aktion ? before.filter((id) => props.actions.find((a) => a.id === id)?.type !== z.aktion) : before);
+  };
+  const undoChoice = () => {
+    if (chosen) { setText(chosen.base); setSelected(chosen.selectedBefore); }
+    setChosen(null);
+  };
   const [pending, start] = useTransition();
   const send = (force: boolean) => start(async () => {
-    const r = await sendAction(props.ticketId, props.draftId!, text, selected, { awaitReply, knownLastMessageId: props.lastOutId ?? null, force, taskDone: taskAhead && taskDone });
+    const r = await sendAction(props.ticketId, props.draftId!, text, selected, { awaitReply, knownLastMessageId: props.lastOutId ?? null, force, taskDone: taskAhead && taskDone, zusage: chosen?.key ?? null });
     if (r.conflict) {
       if (confirm(r.message)) send(true); else setMsg({ ok: false, text: "Nicht gesendet – bitte Verlauf prüfen (Seite neu laden)." });
       return;
@@ -43,6 +62,22 @@ export function DraftPanel(props: { ticketId: number; draftId: number | null; dr
         <div className="flex items-baseline justify-between mb-1">
           <label className="label">Antwort an {props.recipient}</label>
           {hasPlaceholder && <span className="text-xs text-pink">Eckige Klammern im Text entfernen, bevor gesendet wird</span>}
+        </div>
+        <div className="mb-2 flex flex-wrap items-center gap-2 text-sm" data-testid="zusage-bar">
+          <span className="text-xs text-muted">Antwort anpassen:</span>
+          {(["kuemmern", "erledigt"] as const).map((g) => (
+            <select key={g} className="input w-auto py-1 text-sm" data-testid={`zusage-${g}`} aria-label={g === "kuemmern" ? "Ich kümmere mich" : "In moovin erledigt"}
+              value={chosenZusage?.gruppe === g ? chosenZusage.key : ""} onChange={(e) => choose(e.target.value)} disabled={pending}>
+              <option value="">{g === "kuemmern" ? "Ich kümmere mich …" : "In moovin erledigt …"}</option>
+              {ZUSAGEN.filter((z) => z.gruppe === g).map((z) => <option key={z.key} value={z.key}>{z.label}</option>)}
+            </select>
+          ))}
+          {chosenZusage && (
+            <span className="rounded-full bg-navy/5 px-2 py-0.5 text-xs text-navy" data-testid="zusage-chosen">
+              {chosenZusage.gruppe === "kuemmern" ? "Beim Senden entsteht eine Aufgabe" : "Beim Senden entsteht eine Notiz"}
+              {" · "}<button type="button" className="underline" onClick={undoChoice}>Rückgängig</button>
+            </span>
+          )}
         </div>
         <textarea className="input font-[inherit] leading-relaxed min-h-72" value={text} onChange={(e) => setText(e.target.value)} />
         <p className="mt-1 text-xs text-muted">Die moovin-Signatur (Hilfecenter-Link, Firmenangaben, Datenschutz) wird beim Versand automatisch angehängt.</p>
@@ -103,7 +138,7 @@ export function DraftPanel(props: { ticketId: number; draftId: number | null; dr
         </button>
         <button className="btn-ghost" disabled={pending} onClick={() => start(async () => { await regenerateAction(props.ticketId); setMsg(null); })}>Neu generieren</button>
         <button className="btn-ghost" disabled={pending} onClick={() => { if (confirm("Ticket ohne Antwort schließen?")) start(async () => { await closeAction(props.ticketId); }); }}>Ohne Antwort schließen</button>
-        <button className="btn-ghost" disabled={pending || text === props.draftText} onClick={() => setText(props.draftText)}>Entwurf zurücksetzen</button>
+        <button className="btn-ghost" disabled={pending || (text === props.draftText && !chosen)} onClick={() => { setText(props.draftText); if (chosen) setSelected(chosen.selectedBefore); setChosen(null); }}>Entwurf zurücksetzen</button>
       </div>
     </div>
   );
