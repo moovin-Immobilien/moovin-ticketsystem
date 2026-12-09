@@ -8,6 +8,7 @@ import type { ApplicantContext } from "./moovin/types";
 import { isSenderVerified } from "./inbound/dkim";
 import { stripQuoted, type InboundMail } from "./inbound/parse";
 import { unwrapForward } from "./inbound/forward";
+import { receivedViaGeneral } from "./inbound/kontaktadresse";
 import { dueDate, addWorkingHours, dueBeforeDeadline } from "./sla";
 import { searchKnowledge } from "./knowledge";
 import { runClaudeAgent } from "./ai/claude";
@@ -195,6 +196,7 @@ export async function analyzeTicket(ticketId: number, actor = "system", warnings
     context: ctx,
     moovinOff: !moovinOn,
     crmObject: crm?.object ? { object_id: crm.object.object_id, title: crm.object.title } : null,
+    receivedVia: receivedViaGeneral(lastIn.to_email, env.generalAddress()),
     tools: {
       getApplicationStatus: async () => ctx,
       getObjectInfo: async (id) => (allowedListings.has(id) ? client.getListing(id) : null),
@@ -320,22 +322,27 @@ export async function analyzeTicket(ticketId: number, actor = "system", warnings
   const amEmail = (focusApp?.account_manager_email ?? moovinAm)?.toLowerCase() ?? null;
   const known = await isAgent(amEmail);
   const crmAgent = !known && crm?.amEmail ? await isAgent(crm.amEmail) : null;
+  // Eigentümer-/Geschäftsanfrage (Lead): ohne AM aus moovin/CRM an die zuständige Person für Leads (LEAD_ASSIGNEE)
+  const isLead = ev.signals.some((s) => s.type === "eigentuemer_lead");
+  const leadAgent = !known && !crmAgent && isLead ? await isAgent(env.leadAssignee()) : null;
   let routingSource: string | null = ticket.routing_source ?? null;
   let routingNote: string | null = null;
   if (!ticket.assignee_email) {
     if (known) routingSource = "moovin";
     else if (crmAgent) routingSource = crm!.how === "moovin_id" ? "crm_id" : "crm_adresse";
+    else if (leadAgent) routingSource = "lead";
     else {
       routingSource = null;
       routingNote = amEmail ? `AM laut moovin (${amEmail}) ist nicht im Ticketsystem freigeschaltet`
         : crm?.amEmail ? `Objekt ${crm.object?.title ?? crm.candidates[0]?.title ?? ""} gehört laut CRM zu ${crm.amName ?? crm.amEmail} – noch nicht im Ticketsystem freigeschaltet`
+        : isLead ? `Eigentümer-/Geschäftsanfrage – ${env.leadAssignee()} ist nicht im Ticketsystem freigeschaltet`
         : crm?.note ? crm.note
         : !moovinOn ? "Kein Objekt in der Mail erkannt (moovin-Anbindung aus)"
         : null;
     }
   }
   // Bestehende Zuständigkeit bleibt; ist der AM abwesend, übernimmt die Vertretung bzw. der Allgemeine Eingang
-  const eff = await effectiveAssignee(ticket.assignee_email ?? known ?? crmAgent);
+  const eff = await effectiveAssignee(ticket.assignee_email ?? known ?? crmAgent ?? leadAgent);
   const assignee = eff.assignee;
   const deputyFor = eff.assignee === ticket.assignee_email && ticket.assignee_email ? ticket.deputy_for : eff.deputyFor;
 
