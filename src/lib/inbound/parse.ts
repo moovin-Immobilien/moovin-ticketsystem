@@ -107,7 +107,8 @@ export function parseBrevo(payload: { items?: BrevoItem[] }): InboundMail[] {
     const all = p.Attachments ?? [];
     const inline = all.filter((a) => isInlineImage(a, html));
     const text = (p.RawTextBody && p.RawTextBody.trim()) || (p.RawHtmlBody ? htmlToText(p.RawHtmlBody) : "") || (p.ExtractedMarkdownMessage ?? "");
-    const inbound = (p.Recipients?.[0]?.Address ?? p.To?.[0]?.Address ?? "").toLowerCase();
+    // Empfänger: zuerst die Empfangsadresse, dann weitere Adressen aus dem An-Kopf (z. B. anfrage@ bei Google-Weiterleitung)
+    const inbound = [...new Set([...(p.Recipients ?? []), ...(p.To ?? [])].map((x) => (x?.Address ?? "").trim().toLowerCase()).filter(Boolean))].join(", ");
     return {
       fromEmail: (p.From?.Address ?? "").trim().toLowerCase(),
       fromName: (p.From?.Name ?? "").trim(),

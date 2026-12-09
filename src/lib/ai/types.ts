@@ -44,6 +44,8 @@ export type AgentInput = {
   moovinOff?: boolean;
   /** Objekt laut CRM, aus der Mail erkannt (nur Titel/Adresse – keine internen Daten) */
   crmObject?: { object_id: string; title: string | null } | null;
+  /** Mail kam über die allgemeine Kontaktadresse (anfrage@moovin.de) statt über mieter@ */
+  receivedVia?: string | null;
   tools: {
     getApplicationStatus: () => Promise<ApplicantContext | null>;
     getObjectInfo: (listingId: string) => Promise<Listing | null>;

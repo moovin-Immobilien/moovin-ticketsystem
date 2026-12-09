@@ -7,6 +7,7 @@ import type { AgentInput, AgentOutput, AgentResult } from "./types";
 import { announcesAttachment } from "../inbound/parse";
 import { moovinMailOf, moovinMailHint, type MoovinMail } from "../inbound/moovin-mail";
 import { zitatHint, fruehereTicketsHint, folgemailHint } from "../inbound/zitat";
+import { kontaktadresseHint } from "../inbound/kontaktadresse";
 import { kontextFor, type Kontext } from "./kontext";
 
 const TOOLS: Anthropic.Tool[] = [
@@ -58,6 +59,7 @@ function buildUserMessage(i: AgentInput, bezug: MoovinMail | null, k: Kontext): 
     `Heute: ${berlinNow()} (Europe/Berlin)`,
     `Absender: ${i.senderName || "(ohne Namen)"} <${i.senderEmail}>`,
     i.moovinOff ? "moovin-Anbindung: aus (Livetest) – keine Bewerbungsdaten, Aktionen werden Aufgaben für den AM" : `Absender in moovin bekannt: ${i.context ? "ja" : "nein"}`,
+    i.receivedVia ? kontaktadresseHint(i.receivedVia) : "",
     i.crmObject ? `Objekt laut CRM (aus der Mail erkannt): ${i.crmObject.title ?? i.crmObject.object_id} (${i.crmObject.object_id})` : "",
     k.inserat ? `Inserat-Link (Objekt ${k.inserat.title ?? k.inserat.objectId}, online): ${k.inserat.url}` : "",
     `Absender verifiziert (DKIM/DMARC): ${i.senderVerified ? "ja" : "nein"}`,

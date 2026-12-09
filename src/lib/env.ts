@@ -27,6 +27,10 @@ export const env = {
   datenschutzAddress: () => process.env.DATENSCHUTZ_ADDRESS ?? "datenschutz@moovin.de",
   // Beschwerden: die Beschwerdestelle liest die Antwort automatisch in Kopie mit
   beschwerdeAddress: () => process.env.BESCHWERDE_ADDRESS ?? "beschwerde@moovin.de",
+  // Eigentümer-/Geschäftsanfragen (Signal eigentuemer_lead) gehen an diese Person, wenn kein AM aus moovin/CRM zuständig ist
+  leadAssignee: () => (process.env.LEAD_ASSIGNEE ?? "mellin@moovin.de").toLowerCase(),
+  // Allgemeine Kontaktadresse (Weiterleitung an das Ticketsystem): Mails dorthin bekommen einen Hinweis für die KI
+  generalAddress: () => (process.env.GENERAL_ADDRESS ?? "anfrage@moovin.de").toLowerCase(),
   // Option: Kopie von Mail und Antwort im Bewerber in moovin ablegen (POST /applicants/{id}/correspondence); "0" schaltet ab
   copyCorrespondence: () => (process.env.MOOVIN_COPY_CORRESPONDENCE ?? "1") === "1",
   // Mail-Dienst für Eingang (Webhook-Format) und Versand: "brevo" (Standard) oder "postmark"
