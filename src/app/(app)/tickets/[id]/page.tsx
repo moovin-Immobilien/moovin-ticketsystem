@@ -15,6 +15,7 @@ import { knownObjects } from "@/lib/objects";
 import { moovinEnabled } from "@/lib/settings";
 import { crmObject } from "@/lib/crm/objects";
 import { classifyAttachment } from "@/lib/attachments";
+import { stripQuoted } from "@/lib/inbound/parse";
 
 export default async function TicketPage(props: PageProps<"/tickets/[id]">) {
   const agent = await requireAgent();
@@ -41,6 +42,9 @@ export default async function TicketPage(props: PageProps<"/tickets/[id]">) {
   // „Alle herunterladen“: je Mail ab zwei herunterladbaren Anhängen; fürs ganze Ticket, wenn sie auf mehrere Mails verteilt sind
   const downloadable = atts.filter((a) => a.cls.kind !== "blocked");
   const zipWholeTicket = new Set(downloadable.map((a) => String(a.message_id))).size > 1;
+  // Reihenfolge im Ticket: oben die zu beantwortende (letzte eingegangene) Mail, darunter die Antwort, dann der übrige Verlauf – neueste zuerst
+  const lastInMsg = [...messages].reverse().find((m) => m.direction === "in") ?? null;
+  const history = messages.filter((m) => m !== lastInMsg).reverse();
   const lastOutId = messages.filter((m) => m.direction === "out").reduce((mx, m) => Math.max(mx, Number(m.id)), 0) || null;
   const deputyForName = t.deputy_for ? (agents.find((a) => a.email === t.deputy_for)?.name ?? t.deputy_for) : null;
 
@@ -57,6 +61,53 @@ export default async function TicketPage(props: PageProps<"/tickets/[id]">) {
   const analysis = (draft?.analysis ?? {}) as { summary?: string; needs_human_reason?: string; toolCalls?: string[]; aiError?: string; awaits_reply?: boolean };
   const isOpen = !["beantwortet", "geschlossen", "wartet"].includes(t.status);
   const draftEditable = !!draft && draft.status === "offen" && isOpen;
+
+  const renderMessage = (m: (typeof messages)[number], focus = false) => {
+    const own = m.direction === "in" ? stripQuoted(String(m.body_text ?? "")) : String(m.body_text ?? "");
+    const quoted = m.direction === "in" && own.trim() !== String(m.body_text ?? "").trim();
+    return (
+      <article key={m.id} data-testid={focus ? "focus-mail" : `mail-${m.id}`}
+        className={`card p-4 ${focus ? "border-navy/40 ring-1 ring-navy/10" : m.direction === "out" ? "ml-10 border-navy/20 bg-navy/[0.02]" : "mr-10"}`}>
+        <header className="flex flex-wrap items-center gap-2 text-xs text-muted mb-2">
+          <span className="font-semibold text-ink">{m.direction === "in" ? (m.from_name || m.from_email) : "moovin"}</span>
+          <span>{m.direction === "in" ? `<${m.from_email}>` : `an ${m.to_email}`}</span>
+          <span>· {fmtLong(m.created_at)}</span>
+          {m.subject && <span className="truncate max-w-md">· {m.subject}</span>}
+          {m.direction === "out" && <span className="badge bg-slate-100 text-slate-600">{m.sent_by === "ki" ? "KI automatisch" : `freigegeben von ${String(m.sent_by).replace("am:", "")}`}</span>}
+          {m.direction === "out" && m.delivery_status === "simuliert" && <span className="badge bg-amber-50 text-amber-700">Versand simuliert</span>}
+        </header>
+        <pre className="whitespace-pre-wrap font-[inherit] text-sm leading-relaxed">{own}</pre>
+        {quoted && (
+          <details className="mt-2 text-xs text-muted">
+            <summary className="cursor-pointer select-none hover:text-navy">Zitierten Text anzeigen</summary>
+            <pre className="mt-2 whitespace-pre-wrap font-[inherit] leading-relaxed">{m.body_text}</pre>
+          </details>
+        )}
+        {atts.filter((a) => a.message_id === m.id).length > 0 && (
+          <div className="mt-3 flex flex-wrap gap-2">
+            {atts.filter((a) => a.message_id === m.id).map((a) => (
+              <span key={a.id} data-testid="attachment" className="badge bg-canvas border border-line text-muted gap-2">
+                📎 {a.filename} · {Math.round(a.size_bytes / 1024)} KB{a.forwarded_at ? " · an moovin übergeben" : ""}
+                {a.cls.kind === "blocked" ? (
+                  <span className="text-pink" title="Aus Sicherheitsgründen gesperrt – beim Bewerber als PDF anfordern">gesperrt: {a.cls.reason}</span>
+                ) : (
+                  <>
+                    {a.cls.preview && <a className="text-navy underline" href={`/api/attachments/${a.id}`} target="_blank" rel="noopener noreferrer">Ansehen</a>}
+                    <a className="text-navy underline" href={`/api/attachments/${a.id}?download=1`}>Herunterladen</a>
+                  </>
+                )}
+              </span>
+            ))}
+            {downloadable.filter((a) => a.message_id === m.id).length > 1 && (
+              <a data-testid="attachments-zip" className="btn-ghost text-xs px-2.5 py-1" href={`/api/attachments/zip?ticket=${ticketId}&message=${m.id}`} title="Alle Anhänge dieser Mail als ein ZIP-Archiv – gesperrte Dateien bleiben draußen">
+                ⬇ Alle herunterladen (ZIP)
+              </a>
+            )}
+          </div>
+        )}
+      </article>
+    );
+  };
 
   return (
     <div className="space-y-5">
@@ -113,10 +164,25 @@ export default async function TicketPage(props: PageProps<"/tickets/[id]">) {
 
       <div className="grid lg:grid-cols-[1fr_380px] gap-5">
         <div className="space-y-5">
-          {/* KI-Analyse + Entwurf */}
+          {/* 1. Die Mail, um die es geht (letzte eingegangene) */}
+          {lastInMsg && (
+            <section className="space-y-2" data-testid="focus-section">
+              <div className="flex flex-wrap items-center justify-between gap-2">
+                <h2 className="font-semibold text-navy">{isOpen ? "Zu beantworten" : "Letzte Mail des Absenders"}</h2>
+                {zipWholeTicket && (
+                  <a data-testid="attachments-zip-ticket" className="btn-ghost text-xs px-2.5 py-1" href={`/api/attachments/zip?ticket=${ticketId}`} title="Alle Anhänge dieses Tickets als ein ZIP-Archiv – gesperrte Dateien bleiben draußen">
+                    ⬇ Alle {downloadable.length} Anhänge des Tickets (ZIP)
+                  </a>
+                )}
+              </div>
+              {renderMessage(lastInMsg, true)}
+            </section>
+          )}
+
+          {/* 2. Antwort: KI-Analyse + Entwurf */}
           <section className="card p-5 space-y-4">
             <div className="flex items-center justify-between">
-              <h2 className="font-semibold text-navy">KI-Entwurf</h2>
+              <h2 className="font-semibold text-navy">Antwort (KI-Entwurf)</h2>
               <div className="flex items-center gap-3 text-xs text-muted">
                 <ConfidenceBar value={t.confidence} />
                 {draft && <span>{draft.model}</span>}
@@ -150,51 +216,13 @@ export default async function TicketPage(props: PageProps<"/tickets/[id]">) {
             )}
           </section>
 
-          {/* Verlauf */}
-          <section className="space-y-3">
-            <div className="flex flex-wrap items-center justify-between gap-2">
-              <h2 className="font-semibold text-navy">Verlauf</h2>
-              {zipWholeTicket && (
-                <a data-testid="attachments-zip-ticket" className="btn-ghost text-xs px-2.5 py-1" href={`/api/attachments/zip?ticket=${ticketId}`} title="Alle Anhänge dieses Tickets als ein ZIP-Archiv – gesperrte Dateien bleiben draußen">
-                  ⬇ Alle {downloadable.length} Anhänge herunterladen (ZIP)
-                </a>
-              )}
-            </div>
-            {messages.map((m) => (
-              <article key={m.id} className={`card p-4 ${m.direction === "out" ? "ml-10 border-navy/20 bg-navy/[0.02]" : "mr-10"}`}>
-                <header className="flex flex-wrap items-center gap-2 text-xs text-muted mb-2">
-                  <span className="font-semibold text-ink">{m.direction === "in" ? (m.from_name || m.from_email) : "moovin"}</span>
-                  <span>{m.direction === "in" ? `<${m.from_email}>` : `an ${m.to_email}`}</span>
-                  <span>· {fmtLong(m.created_at)}</span>
-                  {m.direction === "out" && <span className="badge bg-slate-100 text-slate-600">{m.sent_by === "ki" ? "KI automatisch" : `freigegeben von ${String(m.sent_by).replace("am:", "")}`}</span>}
-                  {m.direction === "out" && m.delivery_status === "simuliert" && <span className="badge bg-amber-50 text-amber-700">Versand simuliert</span>}
-                </header>
-                <pre className="whitespace-pre-wrap font-[inherit] text-sm leading-relaxed">{m.body_text}</pre>
-                {atts.filter((a) => a.message_id === m.id).length > 0 && (
-                  <div className="mt-3 flex flex-wrap gap-2">
-                    {atts.filter((a) => a.message_id === m.id).map((a) => (
-                      <span key={a.id} data-testid="attachment" className="badge bg-canvas border border-line text-muted gap-2">
-                        📎 {a.filename} · {Math.round(a.size_bytes / 1024)} KB{a.forwarded_at ? " · an moovin übergeben" : ""}
-                        {a.cls.kind === "blocked" ? (
-                          <span className="text-pink" title="Aus Sicherheitsgründen gesperrt – beim Bewerber als PDF anfordern">gesperrt: {a.cls.reason}</span>
-                        ) : (
-                          <>
-                            {a.cls.preview && <a className="text-navy underline" href={`/api/attachments/${a.id}`} target="_blank" rel="noopener noreferrer">Ansehen</a>}
-                            <a className="text-navy underline" href={`/api/attachments/${a.id}?download=1`}>Herunterladen</a>
-                          </>
-                        )}
-                      </span>
-                    ))}
-                    {downloadable.filter((a) => a.message_id === m.id).length > 1 && (
-                      <a data-testid="attachments-zip" className="btn-ghost text-xs px-2.5 py-1" href={`/api/attachments/zip?ticket=${ticketId}&message=${m.id}`} title="Alle Anhänge dieser Mail als ein ZIP-Archiv – gesperrte Dateien bleiben draußen">
-                        ⬇ Alle herunterladen (ZIP)
-                      </a>
-                    )}
-                  </div>
-                )}
-              </article>
-            ))}
-          </section>
+          {/* 3. Übriger Verlauf, neueste zuerst */}
+          {history.length > 0 && (
+            <section className="space-y-3" data-testid="history">
+              <h2 className="font-semibold text-navy">Bisheriger Verlauf <span className="text-xs font-normal text-muted">– neueste zuerst</span></h2>
+              {history.map((m) => renderMessage(m))}
+            </section>
+          )}
         </div>
 
         {/* Kontext aus moovin */}
