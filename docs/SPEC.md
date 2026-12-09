@@ -1,6 +1,6 @@
 # moovin Ticketsystem – Anforderungen (SPEC)
 
-Stand: 25.11.2026 · Owner: Fabian Mellin · Umsetzung Prototyp: Fabian + Claude · Anbindung moovin: Guido (IT)
+Stand: 09.12.2026 · Owner: Fabian Mellin · Umsetzung Prototyp: Fabian + Claude · Anbindung moovin: Guido (IT)
 
 ## 1. Ziel
 
@@ -79,6 +79,22 @@ Ticketsystem bearbeitet. Claude beantwortet Anliegen auf Basis einer Wissensdate
   Angaben des Absenders und Daten aus moovin gehen vor. Unbekannte Vorlagen werden als Bezug ohne Stand übergeben. Gespeichert wird
   die erkannte Vorlage an der Analyse des Entwurfs (`drafts.analysis`, Feld `bezug`). Seit 09.12.2026 (T-297).
 - Ohne API-Key läuft ein **Demo-Modus** (regelbasiert), damit die Oberfläche testbar bleibt.
+- **Verlauf außerhalb des Tickets** (seit 09.12.2026, Auswertung des Livetests): `src/lib/inbound/zitat.ts`, `src/lib/ai/kontext.ts`.
+  - *Zitierte Mail*, die nicht im Ticket steht – Antwort aus dem alten Postfach (Zoho Desk), direkte Mail eines Kollegen oder eine
+    frühere Mail des Absenders selbst: Die oberste zitierte Mail wird eingeordnet (moovin / Absender / unklar) und bereinigt mitgegeben
+    (ohne Links, Mailadressen, Telefonnummern, Gruß und Fußzeile; höchstens 1.000 Zeichen, als Daten markiert). Automatische
+    moovin-Mails laufen weiter über den Bezug, unsere eigenen Antworten und Mails, deren Text schon im Ticket steht, werden übersprungen.
+    Wartet der Absender auf eine Antwort, die ein Kollege angekündigt hat, setzt die KI `needs_human`.
+  - *Frühere Tickets* derselben Absenderadresse (30 Tage, höchstens 3): Wohnung, Zusammenfassung, unsere letzte Antwort (gekürzt).
+  - *Folgemail*: Hat moovin im Ticket schon geantwortet, steht „Folgemail: ja“ in der Eingabe. Regeln im Systemprompt: nur auf das Neue
+    antworten, keine Bausteine aus unseren bisherigen Antworten wiederholen, zwei bis vier Sätze, als erledigt Gemeldetes nicht erneut
+    erbitten („Vielen Dank, dass Sie …“), reiner Dank oder reine Bestätigung → `kein_handlungsbedarf` ohne Antworttext.
+  - *Inserat-Link*: Ist das Objekt erkannt oder zugeordnet (moovin-ID, laut CRM in Vermarktung), nennt die KI
+    `https://app.moovin.de/r/properties/<ID>` für Exposé und Bewerbung statt „in den moovin Mails verlinkt“.
+  - Gespeichert an der Analyse des Entwurfs (`drafts.analysis.kontext`: `zitat` = Rolle, `fruehere` = Ticket-Nummern, `inserat`, `folgemail`).
+- Rückzug: kein „Ihren Rückzug geben wir an den zuständigen Ansprechpartner weiter“ mehr (im Livetest 3 von 3 Mal gestrichen).
+  Anmietwunsch: Schreibt der Absender, dass eine der beiden Voraussetzungen erledigt ist, nennt die Antwort nur die offene; ohne
+  stattgefundene Besichtigung kein Verweis auf den Button.
 
 ### 4.3 Intents (Anliegen)
 `bewerbungsstatus`, `unterlagen_nachreichen`, `termin_bestaetigen`, `termin_absage`, `termin_verschieben`, `besichtigung_frage`, `objekt_frage`,
@@ -141,6 +157,16 @@ Nicht eindeutig → keine Terminaktion, Rückfrage an den Bewerber.
 - **Testphase (Admin im Menü):** Reiter *Testmail & Testbatterie* und *Testberichte*.
 - **Audit-Log (Admin):** alle moovin-Aufrufe, KI-Aufrufe (Tokens), Aktionen, Logins.
 - Deep-Link aus moovin: `/tickets?email=<adresse>` und `/tickets/<id>`.
+
+- **Antwort anpassen** (seit 09.12.2026): Der KI-Entwurf bleibt eine Wegweisung in die Selbstbedienung. Über zwei Auswahlfelder
+  über dem Entwurf ersetzt der AM sie per Klick, ohne zweiten KI-Aufruf (`src/lib/zusagen.ts`):
+  - *Ich kümmere mich …* – „Anliegen intern weitergeleitet“, „Neuen Termin schicken“, „Rückruf“: Sätze, die in die Selbstbedienung
+    schicken oder etwas ausschließen („über den Link in Ihrer Einladungsmail“, „Nur so wird …“, „können wir nicht zusagen/garantieren“),
+    fallen weg; ein fester Satz kommt als eigener Absatz nach dem Dank hinzu. Beim Senden entsteht eine Aufgabe (Stufe 2) beim
+    zuständigen AM, ohne AM beim Absender der Antwort; „Aufgabe gleich als erledigt markieren“ steht zur Wahl.
+  - *In moovin erledigt …* – „Termin abgesagt“, „Teilnahme bestätigt“, „Unterlagen abgelegt“, „Bewerbung storniert“: gleicher
+    Textwechsel, die passende vorgeschlagene Aktion wird abgewählt, beim Senden entsteht eine Notiz am Ticket.
+  - Deutsch oder Englisch nach der Sprache des Entwurfs, „Rückgängig“ stellt Text und Häkchen wieder her. Audit `zusage_in_antwort`.
 
 ### 4.7 Zuteilung & SLA
 - Zuständig: AM des Objekts. Reihenfolge: (1) AM aus der Bewerbung in moovin, (2) AM laut CRM für das Objekt, das in der Mail
