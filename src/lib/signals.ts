@@ -7,7 +7,7 @@ import type { ApplicantContext, Application } from "./moovin/types";
 /** Werte, die Claude liefern darf (feste Liste, kein Freitext). */
 export const SIGNAL_TYPES = [
   "unterlagen_eingegangen", "zusage_nach_besichtigung", "vertragsphase", "konkurrenz_frist",
-  "termin_bald", "rueckzug_spaet", "eskalation", "kein_handlungsbedarf",
+  "termin_bald", "rueckzug_spaet", "eskalation", "kein_handlungsbedarf", "eigentuemer_lead",
 ] as const;
 export type RawSignalType = (typeof SIGNAL_TYPES)[number];
 /** Zusätzlich vom Server erkannt (ohne KI). */
@@ -41,10 +41,11 @@ export const SIGNAL_INFO: Record<SignalType, { label: string; fall: "B" | "C" | 
   eskalation: { label: "Eskalation", fall: "C", short: "Eskalation" },
   nachgehakt: { label: "Nachgehakt (≥ 2 Mails ohne Antwort)", fall: "-", short: "Nachgehakt" },
   kein_handlungsbedarf: { label: "Kein Handlungsbedarf", fall: "D", short: "Kein Handlungsbedarf" },
+  eigentuemer_lead: { label: "Eigentümer-/Geschäftsanfrage (Lead)", fall: "C", short: "Lead" },
 };
 
 /** Fall C: Die persönliche Antwort entscheidet über den Abschluss → nie automatisch senden. */
-export const AUTO_BLOCKING: SignalType[] = ["zusage_nach_besichtigung", "vertragsphase", "konkurrenz_frist", "eskalation", "kein_handlungsbedarf"];
+export const AUTO_BLOCKING: SignalType[] = ["zusage_nach_besichtigung", "vertragsphase", "konkurrenz_frist", "eskalation", "kein_handlungsbedarf", "eigentuemer_lead"];
 
 // ---------- Unterlagenarten (nur Dateinamen und die Liste fehlender Unterlagenarten – nie Inhalte) ----------
 const DOC_KINDS: [string, RegExp][] = [
@@ -170,6 +171,11 @@ export function evaluateSignals(i: EvaluateInput): Evaluation {
   const e = raw.get("eskalation");
   const zustaendig = !["nicht_zustaendig", "spam", "intern_system"].includes(i.intent);
   if (zustaendig && (e || i.intent === "beschwerde")) add({ type: "eskalation", stage: 2, confirmed: true, basis: "mail", why: "Eskalation – vorrangig bearbeiten", evidence: e?.evidence });
+
+  // 7b · Eigentümer-/Geschäftsanfrage (Lead): Text genügt; zeitkritisch, aber keine Abschluss-Chance einer Vermietung
+  // (Stufe 2 statt 1, damit Chancen-Kennzahlen der AMs sauber bleiben). Zuordnung an LEAD_ASSIGNEE macht die Pipeline.
+  const lead = raw.get("eigentuemer_lead");
+  if (lead && !["spam", "intern_system"].includes(i.intent)) add({ type: "eigentuemer_lead", stage: 2, confirmed: true, basis: "mail", why: "Eigentümer-/Geschäftsanfrage – persönlich melden", evidence: lead.evidence });
 
   // 8 · Nachgehakt (Verlauf)
   if (i.unansweredInbound >= 2) add({ type: "nachgehakt", stage: 2, confirmed: true, basis: "daten", why: `${i.unansweredInbound} Mails ohne Antwort`, evidence: "" });
