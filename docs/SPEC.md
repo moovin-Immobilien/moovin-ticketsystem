@@ -69,6 +69,15 @@ Ticketsystem bearbeitet. Claude beantwortet Anliegen auf Basis einer Wissensdate
 - Kündigt die Mail einen Anhang an, ohne dass einer angekommen ist, bekommt Claude den Hinweis dazu: Die Antwort lautet
   „Bei uns ist leider kein Anhang angekommen.“ (nie „Ihrer Mail war kein Anhang beigefügt“ – das weiß das System nicht), mit
   Upload-Bitte und `needs_human` (seit 08.12.2026, T-227).
+- Antwort auf eine automatische moovin-Mail (rund drei Viertel aller Mails: Einladung, Erinnerung, „Jetzt Dokumente hochladen“,
+  „Möchten Sie die Wohnung anmieten?“ …): Diese Mail steht nicht im Ticket-Verlauf, und das Zitat wird vor der KI entfernt. Der Server
+  erkennt die Vorlage am Zitat, sonst am Betreff (`src/lib/inbound/moovin-mail.ts`), und gibt der KI einen **Bezug** mit: welchen
+  Stand die Mail belegt (beworben und in Prüfung, eingeladen, Termin bestätigt, verschoben oder abgesagt, besichtigt, Unterlagen
+  offen, Zusage) und einen bereinigten Auszug – ohne Links (sie enthalten persönliche Zu-/Absage-Kennungen), Mailadressen und
+  Telefonnummern. Der Bezug geht den Regeln „ohne Daten aus moovin“ vor: keine Rückfrage zu etwas, das die Mail belegt, kein „Falls
+  Sie sich noch nicht beworben haben“, keine Bitte um etwas, das schon erledigt ist. Er gilt zum Zeitpunkt der moovin-Mail; eigene
+  Angaben des Absenders und Daten aus moovin gehen vor. Unbekannte Vorlagen werden als Bezug ohne Stand übergeben. Gespeichert wird
+  die erkannte Vorlage an der Analyse des Entwurfs (`drafts.analysis`, Feld `bezug`). Seit 09.12.2026 (T-297).
 - Ohne API-Key läuft ein **Demo-Modus** (regelbasiert), damit die Oberfläche testbar bleibt.
 
 ### 4.3 Intents (Anliegen)

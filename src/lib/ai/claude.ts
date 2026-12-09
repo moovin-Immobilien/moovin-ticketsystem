@@ -5,6 +5,7 @@ import { sql } from "../db";
 import { SYSTEM_PROMPT, OUTPUT_SCHEMA } from "./prompt";
 import type { AgentInput, AgentOutput, AgentResult } from "./types";
 import { announcesAttachment } from "../inbound/parse";
+import { moovinMailOf, moovinMailHint, type MoovinMail } from "../inbound/moovin-mail";
 
 const TOOLS: Anthropic.Tool[] = [
   {
@@ -32,7 +33,23 @@ function berlinNow() {
 const MISSING_ATTACHMENT = "keine angekommen – die Mail kündigt aber einen Anhang an. Behaupte nicht, der Mail sei nichts beigefügt gewesen (das ist nicht bekannt). " +
   "Schreibe „Bei uns ist leider kein Anhang angekommen.“, bitte wie üblich um den Upload im moovin Profil und setze needs_human = true mit dem Grund „Angekündigter Anhang ist nicht angekommen“.";
 
-function buildUserMessage(i: AgentInput): string {
+/**
+ * Antwortet der Absender auf eine automatische moovin-Mail (Einladung, „Jetzt Dokumente hochladen“ …)? Sie steht nicht im
+ * Verlauf, und das Zitat wird vor der KI entfernt (stripQuoted) – der Stand, den sie belegt, geht deshalb als Bezug mit (T-297).
+ * Schlägt die Erkennung fehl, läuft die Analyse ohne Bezug weiter.
+ */
+async function moovinMailFor(ticketId: number): Promise<MoovinMail | null> {
+  try {
+    const rows = await sql<{ subject: string | null; body_text: string | null }[]>`
+      select subject, body_text from ticket.messages where ticket_id = ${ticketId} and direction = 'in' order by created_at desc, id desc limit 5`;
+    return moovinMailOf(rows.map((r) => ({ subject: r.subject, body: r.body_text })));
+  } catch (e) {
+    console.error("Bezug zur moovin-Mail nicht ermittelt", e);
+    return null;
+  }
+}
+
+function buildUserMessage(i: AgentInput, bezug: MoovinMail | null): string {
   const hist = i.history.slice(-6).map((h) => `[${h.direction === "in" ? "Bewerber" : "moovin"} · ${h.at}]\n${h.text.slice(0, 2000)}`).join("\n\n");
   return [
     `Heute: ${berlinNow()} (Europe/Berlin)`,
@@ -41,6 +58,7 @@ function buildUserMessage(i: AgentInput): string {
     i.crmObject ? `Objekt laut CRM (aus der Mail erkannt): ${i.crmObject.title ?? i.crmObject.object_id} (${i.crmObject.object_id})` : "",
     `Absender verifiziert (DKIM/DMARC): ${i.senderVerified ? "ja" : "nein"}`,
     `Anhänge: ${i.attachments.length ? i.attachments.map((a) => `${a.filename} (${a.contentType})`).join(", ") : announcesAttachment(`${i.subject}\n${i.newMessage}`) ? MISSING_ATTACHMENT : "keine"}`,
+    bezug ? `\n${moovinMailHint(bezug, !i.moovinOff)}` : "",
     hist ? `\nBisheriger Verlauf:\n<verlauf>\n${hist}\n</verlauf>` : "",
     `\nNeue Mail – Betreff: ${i.subject || "(leer)"}\n<email>\n${i.newMessage.slice(0, 8000)}\n</email>`,
     `\nErstelle Analyse und Antwortentwurf gemäß Vorgaben.`,
@@ -68,7 +86,8 @@ export async function runClaudeAgent(i: AgentInput): Promise<AgentOutput> {
   if (spent >= budget) throw new Error(`Monatsbudget Claude erreicht (${spent.toFixed(2)} von ${budget} $)`);
   const client = new Anthropic({ apiKey: env.anthropicKey() });
   const model = env.modelDraft();
-  const messages: Anthropic.MessageParam[] = [{ role: "user", content: buildUserMessage(i) }];
+  const bezug = await moovinMailFor(i.ticketId);
+  const messages: Anthropic.MessageParam[] = [{ role: "user", content: buildUserMessage(i, bezug) }];
   const usage: Record<string, number> = { input_tokens: 0, output_tokens: 0, cache_read_input_tokens: 0, cache_creation_input_tokens: 0 };
   const toolCalls: string[] = [];
 
@@ -112,7 +131,7 @@ export async function runClaudeAgent(i: AgentInput): Promise<AgentOutput> {
     const text = res.content.filter((b): b is Anthropic.TextBlock => b.type === "text").map((b) => b.text).join("");
     try {
       const parsed = JSON.parse(text) as AgentResult;
-      return { result: parsed, model, usage, toolCalls };
+      return { result: { ...parsed, bezug: bezug?.key ?? null }, model, usage, toolCalls };
     } catch {
       // Abgeschnittene oder ungültige Ausgabe (z. B. stop_reason max_tokens): einmal neu anfordern
       if (res.stop_reason === "max_tokens" || turn < 5) {
