@@ -2,9 +2,11 @@ import "server-only";
 import { env } from "./env";
 import { audit } from "./audit";
 import { sql } from "./db";
-import { withSignature } from "./signature";
+import { withSignature, signatureLang } from "./signature";
+import { quoteBlock, type QuotedMail } from "./quote";
 
-export type OutMail = { to: string; cc?: string[]; subject: string; text: string; html?: string; inReplyTo?: string | null; references?: string | null; messageId: string; ticketId: number };
+/** quoted: Anfrage des Absenders als Verlauf unter der Signatur (Datenschutz-Kopie, Paket 7) */
+export type OutMail = { to: string; cc?: string[]; subject: string; text: string; html?: string; inReplyTo?: string | null; references?: string | null; messageId: string; ticketId: number; quoted?: QuotedMail | null };
 export type Delivery = "gesendet" | "simuliert" | "fehler";
 
 function parseFrom(from: string): { name: string; email: string } {
@@ -43,7 +45,7 @@ async function deliver(m: OutMail): Promise<{ delivery: Delivery; providerMessag
   // Harte Testsperre vor jedem Versanddienst (Antworten, interne Mails, Auto-Versand – alles läuft hier durch)
   const locked = await testLock(m);
   if (locked) {
-    await audit("system", "mail_out", { to: m.to, cc: m.cc ?? [], subject: m.subject, mode: "test_gesperrt", reason: locked }, m.ticketId);
+    await audit("system", "mail_out", { to: m.to, cc: m.cc ?? [], ...(m.quoted ? { verlauf: true } : {}), subject: m.subject, mode: "test_gesperrt", reason: locked }, m.ticketId);
     return { delivery: "simuliert", providerMessageId: null };
   }
   const provider = env.mailProvider();
@@ -66,7 +68,7 @@ async function deliver(m: OutMail): Promise<{ delivery: Delivery; providerMessag
         signal: AbortSignal.timeout(15_000),
       });
       const data = (await res.json().catch(() => ({}))) as { messageId?: string };
-      await audit("system", "mail_out", { to: m.to, cc: m.cc ?? [], subject: m.subject, mode: "brevo", status: res.status }, m.ticketId);
+      await audit("system", "mail_out", { to: m.to, cc: m.cc ?? [], ...(m.quoted ? { verlauf: true } : {}), subject: m.subject, mode: "brevo", status: res.status }, m.ticketId);
       return { delivery: res.ok ? "gesendet" : "fehler", providerMessageId: res.ok ? data.messageId ?? null : null };
     } catch (e) {
       await audit("system", "mail_out", { to: m.to, subject: m.subject, mode: "brevo", error: (e as Error).message }, m.ticketId);
@@ -84,14 +86,14 @@ async function deliver(m: OutMail): Promise<{ delivery: Delivery; providerMessag
         body: JSON.stringify({ From: env.fromAddress(), To: m.to, ...(m.cc?.length ? { Cc: m.cc.join(",") } : {}), ReplyTo: env.inboundAddress(), Subject: m.subject, TextBody: m.text, ...(m.html ? { HtmlBody: m.html } : {}), Headers: headers, MessageStream: "outbound" }),
         signal: AbortSignal.timeout(15_000),
       });
-      await audit("system", "mail_out", { to: m.to, cc: m.cc ?? [], subject: m.subject, mode: "postmark", status: res.status }, m.ticketId);
+      await audit("system", "mail_out", { to: m.to, cc: m.cc ?? [], ...(m.quoted ? { verlauf: true } : {}), subject: m.subject, mode: "postmark", status: res.status }, m.ticketId);
       return { delivery: res.ok ? "gesendet" : "fehler", providerMessageId: null };
     } catch (e) {
       await audit("system", "mail_out", { to: m.to, subject: m.subject, mode: "postmark", error: (e as Error).message }, m.ticketId);
       return { delivery: "fehler", providerMessageId: null };
     }
   }
-  await audit("system", "mail_out", { to: m.to, cc: m.cc ?? [], subject: m.subject, mode: "simuliert", provider }, m.ticketId);
+  await audit("system", "mail_out", { to: m.to, cc: m.cc ?? [], ...(m.quoted ? { verlauf: true } : {}), subject: m.subject, mode: "simuliert", provider }, m.ticketId);
   return { delivery: "simuliert", providerMessageId: null };
 }
 
@@ -101,8 +103,11 @@ async function deliver(m: OutMail): Promise<{ delivery: Delivery; providerMessag
  */
 export async function sendMailDetailed(m: OutMail): Promise<{ delivery: Delivery; providerMessageId: string | null }> {
   const [t] = await sql`select language from ticket.tickets where id = ${m.ticketId}`;
-  const signed = withSignature(m.text, (t?.language as string | null) ?? null);
-  return deliver({ ...m, text: signed.text, html: signed.html });
+  const lang = (t?.language as string | null) ?? null;
+  const signed = withSignature(m.text, lang);
+  // Datenschutz-Kopie: die Anfrage des Absenders steht als Verlauf unter der Signatur (Paket 7)
+  const q = m.quoted ? quoteBlock(m.quoted, signatureLang(lang)) : null;
+  return deliver({ ...m, text: q ? `${signed.text}\n\n${q.text}` : signed.text, html: q ? signed.html.replace(/\n<\/body><\/html>$/, `${q.html}\n</body></html>`) : signed.html });
 }
 
 /** Interne Mails (Verschiebewunsch an AM, Datenschutz-Weiterleitung): ohne Signatur, nur Text. */

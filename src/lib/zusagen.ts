@@ -33,6 +33,8 @@ const WEGWEISUNG: RegExp[] = [
   /^Nur so wird/i,
   /\b(können|könnten) wir\b[^.!?]*\bnicht (zusagen|garantieren|versichern|zusenden|anbieten)/i,
   /\bnicht garantier(en|t)\b/i,
+  /\bkeinen (neuen|früheren) Termin (abstimmen|anbieten)\b/i,
+  /^Sie werden per Mail informiert, sobald es neue Besichtigungen gibt/i,
   /\b(künftigen|etwaigen) (Terminen|Folgeterminen)\b/i,
   /^Falls Sie das bereits getan haben/i,
   /\bkeine (verlässliche )?Auskunft geben\b/i,
@@ -41,6 +43,8 @@ const WEGWEISUNG: RegExp[] = [
   /^Only this way\b/i,
   /\b(cannot|can't|can not) (promise|guarantee|confirm|offer)\b/i,
   /\bfuture (appointments|viewings)\b/i,
+  /\bcannot arrange a new appointment\b/i,
+  /^You will be informed by email as soon as there are new viewings/i,
   /^If you have already done (so|this)/i,
 ];
 
