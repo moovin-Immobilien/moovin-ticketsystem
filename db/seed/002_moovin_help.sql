@@ -1,5 +1,5 @@
 -- Wissensdatenbank auf Basis des offiziellen moovin-Hilfecenters (help.moovin.de, FAQs für Mietinteressent:innen)
--- und moovin.de/mieten, Stand 18.11.2026. Ersetzt die allgemeinen Platzhalter-Artikel des Prototyps.
+-- und moovin.de/mieten, Stand 18.11.2026; Artikel zu Besichtigung, Bonität, Rückzug und Fragen zur Wohnung Stand Paket 7 (11.12.2026). Ersetzt die allgemeinen Platzhalter-Artikel des Prototyps.
 -- Objekt-Ergänzungen (scope = 'objekt') bleiben unverändert.
 
 delete from ticket.knowledge_articles where scope = 'global';
@@ -26,8 +26,8 @@ insert into ticket.knowledge_articles (scope, title, body, tags, source, updated
  '{chancen,dringend,interesse,nachricht,bevorzugt,priorität,erhöhen,foto,profil}', 'moovin', 'hilfecenter-import'),
 
 ('global', 'Besichtigung: Einladung, Zusage, Absage, Alternativtermin',
- 'Einladungen zur Besichtigung kommen per E-Mail; Zu- und Absage am schnellsten über die Buttons in dieser E-Mail. Mit der Absage über den Button wird automatisch ein Alternativtermin angefragt. Einen festen Ersatztermin gibt es nicht sofort: Besichtigungen werden gebündelt geplant, ein neuer Termin wird nur angeboten, wenn weitere Besichtigungen stattfinden, und der Vermietungsstand kann sich kurzfristig ändern. moovin versucht, möglichst jeder Bewerbung einen Termin anzubieten; eine Einladung setzt eine Bewerbung auf eine konkrete Wohnung voraus. Zur Besichtigung bitte einen Lichtbildausweis mitbringen. Quelle: help.moovin.de (Termin zu- oder absagen / Alternativtermin / Bewerbung zurückziehen, Besichtigungstermin vereinbaren)',
- '{besichtigung,termin,zusage,absage,alternativtermin,ersatztermin,verschieben,einladung,treffpunkt}', 'moovin', 'hilfecenter-import'),
+ 'Einladungen zur Besichtigung kommen per E-Mail; Zu- und Absage am schnellsten über die Buttons in dieser E-Mail. Mit der Absage über den Button wird automatisch ein Alternativtermin angefragt. Einen festen Ersatztermin gibt es nicht sofort: Besichtigungen werden gebündelt geplant, und der Vermietungsstand kann sich kurzfristig ändern. Zum aktuellen Zeitpunkt können wir noch keinen neuen Termin abstimmen; Interessenten werden per Mail informiert, sobald es neue Besichtigungen gibt. Einen früheren Termin können wir leider nicht anbieten. Wer einen Termin verpasst hat oder nicht erscheinen konnte, muss nichts mehr absagen: Wir versuchen, ihn bei einem kommenden Termin zu berücksichtigen; eine Einladung kommt dann wieder per Mail. moovin versucht, möglichst jeder Bewerbung einen Termin anzubieten; eine Einladung setzt eine Bewerbung auf eine konkrete Wohnung voraus. Quelle: help.moovin.de (Termin zu- oder absagen / Alternativtermin / Bewerbung zurückziehen, Besichtigungstermin vereinbaren), Freigabe Fabian 11.12.2026',
+ '{besichtigung,termin,zusage,absage,alternativtermin,ersatztermin,verschieben,einladung,treffpunkt,früher,verpasst,nicht erschienen,neuer termin}', 'moovin', 'paket7'),
 
 ('global', 'Virtuelle Besichtigung',
  'Für viele Wohnungen gibt es vorab einen 360-Grad-Rundgang in der Immobiliensuche auf moovin.de. Die eigentliche Besichtigung findet vor Ort statt. Quelle: moovin.de/mieten',
@@ -53,17 +53,17 @@ insert into ticket.knowledge_articles (scope, title, body, tags, source, updated
  'Die Mieterselbstauskunft ist freiwillig und hilft, sich dem Vermieter als passende Mietpartei vorzustellen. Sie wird nach der Besichtigung direkt im moovin-Profil ausgefüllt. Offene „Aufgaben“ im Dashboard zeigen, welche Angaben oder Dokumente moovin noch braucht, um die Bewerbung dem Vermieter vorzuschlagen; man wird dazu auch per E-Mail informiert. Bei technischen Fehlern in der Selbstauskunft hilft der zuständige Ansprechpartner weiter. Quelle: help.moovin.de (Was ist eine Mieterselbstauskunft?, Was sind Aufgaben im Dashboard?)',
  '{selbstauskunft,msa,aufgaben,dashboard,formular,fehler,ergänzen,kind,mitbewohner}', 'moovin', 'hilfecenter-import'),
 
-('global', 'Bonitätsnachweis bestellen',
- 'Über die moovin-App kann ein offiziell anerkannter Bonitätsnachweis (z. B. von der SCHUFA) in wenigen Minuten bestellt werden, ab 17,90 €. Vermieter verlangen ihn häufig. Quelle: moovin.de/mieten',
- '{bonität,bonitätsnachweis,schufa,bestellen,kosten}', 'moovin', 'hilfecenter-import'),
+('global', 'Bonitätsnachweis bestellen (SCHUFA-BonitätsCheck)',
+ 'Für die Bewerbung wird der SCHUFA-BonitätsCheck (Bonitätsnachweis für Vermieter) benötigt. Die kostenlose SCHUFA-Selbstauskunft (Datenkopie nach Art. 15 DSGVO, oft per Post) ist nur zur eigenen Einsicht gedacht und wird von den meisten Vermietern nicht akzeptiert. Den SCHUFA-BonitätsCheck kann man online über moovin bestellen, er ist sofort verfügbar (ab 17,90 €): https://app.moovin.de/r/services/solvency_certificate. Danach wird er im moovin-Profil hochgeladen (https://app.moovin.de/r/login). Quelle: moovin.de/mieten, Freigabe Fabian 11.12.2026',
+ '{bonität,bonitätsnachweis,bonitätscheck,schufa,bestellen,kosten,keine schufa,datenkopie,selbstauskunft,kostenlos,post,warte}', 'moovin', 'paket7'),
 
 ('global', 'Absage erhalten',
  'Oft bewerben sich viele geeignete Personen auf eine Wohnung, sodass auch gute Bewerbungen eine Absage erhalten können. Eine Absage bedeutet nicht, dass die Bewerbung ungeeignet war. Einzelne Gründe für die Auswahl des Eigentümers nennt moovin nicht. Weitere freie Wohnungen gibt es laufend auf moovin.de/mieten; ein Suchagent informiert über neue Angebote. Quelle: help.moovin.de (Warum habe ich eine Absage erhalten?)',
  '{absage,abgelehnt,vergeben,warum,grund}', 'moovin', 'hilfecenter-import'),
 
 ('global', 'Bewerbung zurückziehen',
- 'Wer kein Interesse mehr hat, kann die Bewerbung vollständig zurückziehen; ein vereinbarter Besichtigungstermin wird dann freigegeben. Quelle: help.moovin.de (Termin zu- oder absagen / Bewerbung zurückziehen)',
- '{zurückziehen,rückzug,kein,interesse,abmelden,bewerbung}', 'moovin', 'hilfecenter-import'),
+ 'Wer kein Interesse mehr hat, zieht die Bewerbung selbst zurück; ein vereinbarter Besichtigungstermin wird dann freigegeben. Drei Wege: (1) über den Link „Sie haben kein Interesse mehr an der Wohnung?“ am Ende jeder Einladungs- oder Terminmail, (2) über den Button „Bewerbung zurückziehen“ auf der Terminseite („Terminvorschlag prüfen“, ohne Login), (3) im moovin-Konto unter „Meine Bewerbungen“ (https://app.moovin.de/r/login). Steht ein Termin an, genügt der Absage-Link in der Einladungsmail; dort lässt sich auch direkt die Bewerbung zurückziehen. Nach der Besichtigung geht es alternativ über „Nein, kein Interesse“ in der E-Mail „Möchten Sie die Wohnung anmieten?“. Weitere passende Wohnungen: https://www.moovin.de/mieten. Quelle: help.moovin.de (Termin zu- oder absagen / Bewerbung zurückziehen), Freigabe Fabian 11.12.2026',
+ '{zurückziehen,rückzug,kein,interesse,abmelden,bewerbung,meine bewerbungen,terminseite,anderweitig,gefunden}', 'moovin', 'paket7'),
 
 ('global', 'Mietvertrag digital unterschreiben (Nect)',
  'Mietverträge werden häufig digital über den Partner Nect unterschrieben. Häufige Probleme und Lösungen: Name im moovin-System weicht vom Ausweis ab → Ansprechpartner korrigiert und schickt den Vertrag neu; für die Identifikation dasselbe Dokument nutzen, das in moovin hochgeladen ist. Name in Nect exakt wie im Ausweis eingeben (alle Vornamen, Bindestriche, „geb.“-Zusätze). Hologramm nicht erkannt → bei gutem Licht wiederholen und den Ausweis langsam kippen. Verwackelte Aufnahmen → Smartphone ruhig führen. Gesprochene Wörter laut und deutlich sagen, ohne Hintergrundgeräusche. Meldung „Bad Request“ → Dokument ist bereits unterschrieben oder wurde zurückgezogen; Postfach auf neuere Mails prüfen. Hilft das nicht: Nect-Support mit der Vorgangsnummer kontaktieren. Quelle: help.moovin.de (Probleme bei der digitalen Signatur)',
@@ -72,6 +72,10 @@ insert into ticket.knowledge_articles (scope, title, body, tags, source, updated
 ('global', 'Kosten für Mietinteressenten',
  'Das moovin-Bewerberprofil ist kostenlos. Für Mietinteressenten fällt keine Maklerprovision an (Bestellerprinzip). Optional kostenpflichtig ist nur ein selbst bestellter Bonitätsnachweis (ab 17,90 €). Mietpreise in Inseraten sind teils „ab“-Preise, teils Kalt- oder All-in-Mieten. Quelle: moovin.de/mieten',
  '{kosten,provision,gebühr,kostenlos,miete,preis,kalt,warm}', 'moovin', 'hilfecenter-import'),
+
+('global', 'Fragen zur Wohnung (Haustiere, WBS, Belegung, Stellplatz, Möblierung, Befristung)',
+ 'Alle Angaben zur Wohnung (Miete, Nebenkosten, Heizkosten, Kaution, Fläche, Bezugstermin, Stellplatz, Ausstattung, ggf. Wohnberechtigungsschein) stehen im Exposé. Das Exposé ist in den moovin-Mails verlinkt und direkt unter https://app.moovin.de/r/properties/<moovin-ID> erreichbar (Kennung wie MV-ABC123), sonst über die moovin-Immobiliensuche (https://www.moovin.de/mieten). Alle weiteren Themen, etwa Haustiere, Belegung (wie viele Personen einziehen dürfen), Möblierung oder Befristung, klären wir gerne persönlich im Anschluss an die Besichtigung. Freigabe Fabian 11.12.2026',
+ '{haustiere,hund,katze,wbs,wohnberechtigungsschein,stellplatz,parken,möbliert,befristet,ausstattung,nebenkosten,objekt,belegung,personen,haushalt,familie,heizkosten,mietbeginn,exposé}', 'moovin', 'paket7'),
 
 ('global', 'Konto und Daten löschen (Datenschutz)',
  'Wer sein moovin-Konto und seine Daten löschen lassen möchte, kann das formlos per E-Mail verlangen. Anfragen, die an mieter@moovin.de gehen, leitet moovin direkt an das Datenschutzteam (datenschutz@moovin.de) weiter; der Absender muss nicht erneut schreiben. Auskunft (Art. 15 DSGVO) und Löschung (Art. 17 DSGVO) bearbeitet das Datenschutzteam. Der Datenschutzbeauftragte ist unter dsb@moovin.de erreichbar. Laufende Bewerbungen enden mit der Löschung. Man kann sich jederzeit erneut auf moovin-Wohnungen bewerben und ein neues Konto anlegen. Quelle: help.moovin.de (Daten und Account löschen), moovin.de/datenschutz',
