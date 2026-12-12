@@ -290,7 +290,8 @@ export async function analyzeTicket(ticketId: number, actor = "system", warnings
   const rejected = (await sql`select signal from ticket.signal_feedback where ticket_id = ${ticketId}`).map((x) => String(x.signal));
   const disabled = (await getSetting<string[]>("signals_off").catch(() => null)) ?? [];
   const ev = evaluateSignals({ raw: r.signals ?? [], intent: r.intent, attachments: atts.map((a) => ({ filename: a.filename })), ctx, moovinOn,
-    unansweredInbound: unanswered, actionCount: valid.length, disabled, rejected });
+    unansweredInbound: unanswered, actionCount: valid.length, disabled, rejected,
+    objectKnown: !!ctx?.applications.length || !!crm?.object || !!ticket.object_id });
   const received = new Date(lastIn.created_at);
   let signalDue: Date | null = ev.priority === 1 ? addWorkingHours(received, 2) : ev.priority === 2 ? addWorkingHours(received, 4) : null;
   const deadlineDue = ev.deadline ? dueBeforeDeadline(ev.deadline) : null;
@@ -450,7 +451,11 @@ export async function sendDraft(opts: { ticketId: number; draftId: number; actor
   // Datenschutz-Anliegen: das Datenschutzteam liest automatisch mit (CC) – ersetzt die separate Weiterleitung (Feedback-Paket 2, D.4)
   // Beschwerden: die Beschwerdestelle liest in Kopie mit (Paket 4, T-209)
   const cc = ticket.intent === "konto_datenschutz" ? [env.datenschutzAddress()] : ticket.intent === "beschwerde" ? [env.beschwerdeAddress()] : [];
-  const { delivery, providerMessageId } = await sendMailDetailed({ to, cc, subject, text: finalText, inReplyTo: lastIn?.mail_message_id ?? null, references, messageId, ticketId });
+  // Löschanfragen: die Anfrage des Absenders geht als Verlauf mit, damit das Datenschutzteam ohne Ticketsystem löschen kann (Paket 7)
+  const quoted = ticket.intent === "konto_datenschutz" && lastIn
+    ? { fromName: ticket.sender_name ?? null, fromEmail: String(lastIn.from_email ?? ticket.sender_email), date: lastIn.created_at, subject: lastIn.subject ?? null, text: lastIn.body_text ?? "" }
+    : null;
+  const { delivery, providerMessageId } = await sendMailDetailed({ to, cc, subject, text: finalText, inReplyTo: lastIn?.mail_message_id ?? null, references, messageId, ticketId, quoted });
   if (delivery === "fehler") throw new Error("Versand fehlgeschlagen – bitte erneut versuchen");
 
   await sql`insert into ticket.messages (ticket_id, direction, from_email, to_email, cc_email, subject, body_text, mail_message_id, provider_message_id, in_reply_to, references_hdr, sent_by, delivery_status)
