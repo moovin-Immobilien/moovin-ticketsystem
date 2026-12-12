@@ -6,6 +6,8 @@ import { sql } from "@/lib/db";
 import { requireAgent, visibleSql, showTestTickets, testSql } from "@/lib/auth";
 import { moovinEnabled } from "@/lib/settings";
 import { StatusBadge, IntentBadge, ConfidenceBar, fmtDateTime, TestBadge } from "@/components/ui";
+import { markClass } from "@/components/signals";
+import type { Signal } from "@/lib/signals";
 
 const VIEWS = [
   { key: "offen", label: "Offen" },
@@ -110,9 +112,15 @@ export default async function TicketsPage(props: PageProps<"/tickets">) {
             )}
             {rows.map((t) => {
               const overdue = t.due_at && new Date(t.due_at) < new Date() && !["beantwortet", "geschlossen"].includes(t.status);
+              // Abschluss-Chance (Stufe 1, offen): dezent markiert wie in „Zu erledigen“, ohne die Liste umzusortieren (Paket 7)
+              const chance = Number(t.priority) === 1 && !["beantwortet", "geschlossen", "wartet"].includes(t.status) && !t.merged_into;
               return (
-                <tr key={t.id} className="border-t border-line hover:bg-canvas/60">
-                  <td className="px-4 py-3 text-muted tabular-nums whitespace-nowrap"><Link href={`/tickets/${t.id}`}>T-{t.id}</Link>{t.is_test && <div className="mt-1"><TestBadge isTest /></div>}</td>
+                <tr key={t.id} className="border-t border-line hover:bg-canvas/60" data-testid={`list-${t.id}`} data-chance={chance ? "1" : undefined}>
+                  <td className={`px-4 py-3 text-muted tabular-nums whitespace-nowrap ${chance ? markClass(1, t.signals as Signal[]) : "border-l-4 border-transparent"}`} title={chance ? "Abschluss-Chance" : undefined}>
+                    <Link href={`/tickets/${t.id}`}>T-{t.id}</Link>
+                    {chance && <span className="ml-1.5 text-[10px] text-emerald-600" aria-label="Abschluss-Chance">▲</span>}
+                    {t.is_test && <div className="mt-1"><TestBadge isTest /></div>}
+                  </td>
                   <td className="px-4 py-3">
                     <Link href={`/tickets/${t.id}`} className="block">
                       <div className="font-medium text-ink">{t.sender_name || t.sender_email}</div>

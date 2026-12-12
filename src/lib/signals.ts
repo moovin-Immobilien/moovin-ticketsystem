@@ -60,6 +60,9 @@ export function docKind(name: string): string | null {
   return DOC_KINDS.find(([, re]) => re.test(name))?.[0] ?? null;
 }
 
+/** Anliegen ohne Vermietungsvorgang: nie Stufe 1 (Paket 7) */
+export const NO_CHANCE_INTENTS = ["nicht_zustaendig", "intern_system", "spam"];
+
 const LATE: Application["status"][] = ["besichtigt", "beim_eigentuemer", "zusage"];
 const ACTIVE = (a: Application) => !["absage", "zurueckgezogen"].includes(a.status);
 
@@ -82,6 +85,8 @@ export type EvaluateInput = {
   unansweredInbound: number;
   /** Anzahl vorgeschlagener Aktionen (Fall D nur ohne Aktion) */
   actionCount: number;
+  /** Objekt erkannt (Bewerbung in moovin oder Objekt aus dem CRM); ohne Objekt sind Unterlagen keine Abschluss-Chance. Fehlt die Angabe: ja */
+  objectKnown?: boolean;
   /** System-Benachrichtigung (no-reply, ImmoScout) */
   systemNotice?: boolean;
   /** vom Admin abgeschaltete Signale */
@@ -115,7 +120,9 @@ export function evaluateSignals(i: EvaluateInput): Evaluation {
     const covered = missingKinds.filter((k) => kinds.includes(k));
     const complete = missingKinds.length > 0 && covered.length === missingKinds.length;
     const ev = raw.get("unterlagen_eingegangen")?.evidence || i.attachments.map((a) => a.filename).join(", ");
-    if (off) add({ type: "unterlagen_eingegangen", stage: 1, confirmed: false, basis: "mail", why: `${n} Unterlage(n) eingegangen – Stand in moovin prüfen`, evidence: ev });
+    // Paket 7 (T-426, T-468): Anhänge ohne erkanntes Objekt sind nur ein Hinweis – unklar, zu welcher Bewerbung sie gehören
+    if (i.objectKnown === false) add({ type: "unterlagen_eingegangen", stage: 3, confirmed: false, basis: off ? "mail" : "daten", why: `${n} Unterlage(n) ohne erkanntes Objekt`, evidence: ev });
+    else if (off) add({ type: "unterlagen_eingegangen", stage: 1, confirmed: false, basis: "mail", why: `${n} Unterlage(n) eingegangen – Stand in moovin prüfen`, evidence: ev });
     else if (viewed) add({ type: "unterlagen_eingegangen", stage: 1, confirmed: true, basis: "daten", why: `${n} Unterlage(n) nach Besichtigung${viewedAt}`, evidence: ev });
     else if (complete) add({ type: "unterlagen_eingegangen", stage: 1, confirmed: true, basis: "daten", why: `Fehlten: ${missingKinds.join(", ")} → alle geschickt (Bewerbung evtl. vollständig)`, evidence: ev });
     else add({ type: "unterlagen_eingegangen", stage: 3, confirmed: true, basis: "daten",
@@ -179,6 +186,16 @@ export function evaluateSignals(i: EvaluateInput): Evaluation {
 
   // 8 · Nachgehakt (Verlauf)
   if (i.unansweredInbound >= 2) add({ type: "nachgehakt", stage: 2, confirmed: true, basis: "daten", why: `${i.unansweredInbound} Mails ohne Antwort`, evidence: "" });
+
+  // Paket 7: keine Abschluss-Chance, wenn es um keine Vermietung geht (T-520 Initiativbewerbung, T-518 Mieterin mit Vertrag)
+  // oder die KI selbst „kein Handlungsbedarf“ sieht und die Chance nur laut Mail besteht (T-471: Dank auf die Zusage-Mail)
+  const noChance = NO_CHANCE_INTENTS.includes(i.intent);
+  const thanksOnly = raw.has("kein_handlungsbedarf") && !i.attachments.length;
+  for (const s of out) {
+    if (s.stage !== 1) continue;
+    if (noChance) { s.stage = 3; s.why = `${s.why} – kein Vermietungsvorgang`; }
+    else if (thanksOnly && s.basis === "mail") { s.stage = 3; s.why = `${s.why} – laut KI nur Dank`; }
+  }
 
   // Abgeschaltete und am Ticket verworfene Signale fallen weg
   const drop = new Set([...(i.disabled ?? []), ...(i.rejected ?? [])]);
